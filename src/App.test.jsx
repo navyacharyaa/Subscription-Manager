@@ -1,16 +1,16 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import Subscription from "./Subscription";
+import App from "./App";
 import { getSubscriptions, createSubscription, deleteSubscription } from "./api";
 
-jest.mock("./api");
+vi.mock("./api");
 
 const NETFLIX = { id: 1, name: "Netflix", type: "OTT", price: 199, renewalDate: "2099-01-01" };
 const SPOTIFY = { id: 2, name: "Spotify", type: "Music", price: 119.5, renewalDate: null };
 
 beforeEach(() => {
-  jest.resetAllMocks();
-  jest.spyOn(console, "error").mockImplementation(() => {});
+  vi.resetAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -19,7 +19,7 @@ afterEach(() => {
 
 test("shows a loading state, then the subscriptions and total", async () => {
   getSubscriptions.mockResolvedValue([NETFLIX, SPOTIFY]);
-  render(<Subscription />);
+  render(<App />);
 
   expect(screen.getByText(/loading subscriptions/i)).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Netflix" })).toBeInTheDocument();
@@ -31,7 +31,7 @@ test("shows a loading state, then the subscriptions and total", async () => {
 
 test("shows an empty state when there are no subscriptions", async () => {
   getSubscriptions.mockResolvedValue([]);
-  render(<Subscription />);
+  render(<App />);
 
   expect(await screen.findByText(/no subscriptions yet/i)).toBeInTheDocument();
 });
@@ -39,7 +39,7 @@ test("shows an empty state when there are no subscriptions", async () => {
 test("shows an error with a working retry when loading fails", async () => {
   getSubscriptions.mockRejectedValueOnce(new Error("Network Error"));
   getSubscriptions.mockResolvedValueOnce([NETFLIX]);
-  render(<Subscription />);
+  render(<App />);
 
   expect(await screen.findByText(/couldn't load subscriptions/i)).toBeInTheDocument();
   userEvent.click(screen.getByRole("button", { name: /retry/i }));
@@ -50,7 +50,7 @@ test("shows an error with a working retry when loading fails", async () => {
 
 test("blocks submission and shows field errors for an invalid form", async () => {
   getSubscriptions.mockResolvedValue([]);
-  render(<Subscription />);
+  render(<App />);
   await screen.findByText(/no subscriptions yet/i);
 
   userEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -65,7 +65,7 @@ test("blocks submission and shows field errors for an invalid form", async () =>
 test("adds a subscription with a numeric price, clears the form and refetches", async () => {
   getSubscriptions.mockResolvedValueOnce([]).mockResolvedValueOnce([NETFLIX]);
   createSubscription.mockResolvedValue(NETFLIX);
-  render(<Subscription />);
+  render(<App />);
   await screen.findByText(/no subscriptions yet/i);
 
   userEvent.type(screen.getByLabelText("Name"), "  Netflix ");
@@ -87,7 +87,7 @@ test("adds a subscription with a numeric price, clears the form and refetches", 
 test("shows an error when adding fails and keeps the form contents", async () => {
   getSubscriptions.mockResolvedValue([]);
   createSubscription.mockRejectedValue(new Error("500"));
-  render(<Subscription />);
+  render(<App />);
   await screen.findByText(/no subscriptions yet/i);
 
   userEvent.type(screen.getByLabelText("Name"), "Netflix");
@@ -108,7 +108,7 @@ const deleteSpotify = () => {
 test("asks for confirmation, then deletes a subscription by id", async () => {
   getSubscriptions.mockResolvedValueOnce([NETFLIX, SPOTIFY]).mockResolvedValueOnce([SPOTIFY]);
   deleteSubscription.mockResolvedValue({});
-  render(<Subscription />);
+  render(<App />);
 
   userEvent.click(await screen.findByRole("button", { name: "Delete Netflix" }));
   expect(deleteSubscription).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ test.each([
   ["Escape", () => userEvent.keyboard("{Escape}")],
 ])("cancelling the confirmation with %s keeps the subscription", async (_, cancel) => {
   getSubscriptions.mockResolvedValue([NETFLIX]);
-  render(<Subscription />);
+  render(<App />);
 
   userEvent.click(await screen.findByRole("button", { name: "Delete Netflix" }));
   cancel();
@@ -141,7 +141,7 @@ test.each([
 test("shows an error when deleting fails", async () => {
   getSubscriptions.mockResolvedValue([NETFLIX]);
   deleteSubscription.mockRejectedValue(new Error("500"));
-  render(<Subscription />);
+  render(<App />);
 
   userEvent.click(await screen.findByRole("button", { name: "Delete Netflix" }));
   userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
@@ -153,7 +153,7 @@ test("shows an error when deleting fails", async () => {
 test("builds filter options from the data and filters case-insensitively", async () => {
   const hotstar = { id: 3, name: "Hotstar", type: " ott ", price: 299, renewalDate: null };
   getSubscriptions.mockResolvedValue([NETFLIX, SPOTIFY, hotstar]);
-  render(<Subscription />);
+  render(<App />);
   await screen.findByRole("heading", { name: "Netflix" });
 
   const filter = screen.getByLabelText(/filter by type/i);
@@ -171,7 +171,7 @@ test("builds filter options from the data and filters case-insensitively", async
 test("resets the filter to All when the filtered type disappears", async () => {
   getSubscriptions.mockResolvedValueOnce([NETFLIX, SPOTIFY]).mockResolvedValueOnce([NETFLIX]);
   deleteSubscription.mockResolvedValue({});
-  render(<Subscription />);
+  render(<App />);
   await screen.findByRole("heading", { name: "Spotify" });
 
   const filter = screen.getByLabelText(/filter by type/i);

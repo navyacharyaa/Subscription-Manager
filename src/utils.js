@@ -8,6 +8,9 @@ export const sumPrices = (subs) => subs.reduce((sum, s) => sum + (Number(s.price
 
 export const UNCATEGORIZED = "Uncategorized";
 
+// Filter value meaning "no type filter". Not a valid typeKey, so it never clashes with a real type.
+export const ALL_TYPES = "__all__";
+
 // Types are free text, so "OTT", "ott" and " Ott " are treated as the same type.
 export const typeKey = (type) => (type || "").trim().toLowerCase();
 

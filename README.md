@@ -32,41 +32,57 @@ The backend must allow CORS from the frontend origin (`http://localhost:3000` in
 
 ```bash
 npm install
-cp .env.example .env.local   # then edit REACT_APP_API_URL if your backend isn't on :8080
-npm start                    # http://localhost:3000
+cp .env.example .env.local   # then edit VITE_API_URL if your backend isn't on :8080
+npm run dev                  # http://localhost:3000
 ```
 
 ### Configuration
 
-| Variable            | Default                 | Description                                  |
-| ------------------- | ----------------------- | -------------------------------------------- |
-| `REACT_APP_API_URL` | `http://localhost:8080` | Base URL of the backend (no trailing slash). |
+| Variable       | Default                 | Description                                  |
+| -------------- | ----------------------- | -------------------------------------------- |
+| `VITE_API_URL` | `http://localhost:8080` | Base URL of the backend (no trailing slash). |
 
-Create React App reads these values at build time, so you have to restart `npm start` or rebuild
-after changing them.
+Vite reads these values when the dev server starts and when you build, so restart `npm run dev`
+or rebuild after changing them. The dev server uses port 3000 so that backend CORS settings for
+`http://localhost:3000` keep working.
 
 ## Scripts
 
-| Command                 | What it does                                     |
-| ----------------------- | ------------------------------------------------ |
-| `npm start`             | Dev server with hot reload                       |
-| `npm test`              | Tests in watch mode                              |
-| `npm run test:ci`       | Tests once (what CI runs)                        |
-| `npm run test:coverage` | Tests once with a coverage report in `coverage/` |
-| `npm run lint`          | ESLint; fails on any warning                     |
-| `npm run format`        | Format everything with Prettier                  |
-| `npm run format:check`  | Check formatting without changing files          |
-| `npm run build`         | Production build in `build/`                     |
+| Command                 | What it does                                      |
+| ----------------------- | ------------------------------------------------- |
+| `npm run dev`           | Vite dev server with hot reload (`npm start` too) |
+| `npm test`              | Vitest in watch mode                              |
+| `npm run test:ci`       | Tests once (what CI runs)                         |
+| `npm run test:coverage` | Tests once with a coverage report in `coverage/`  |
+| `npm run lint`          | ESLint; fails on any warning                      |
+| `npm run format`        | Format everything with Prettier                   |
+| `npm run format:check`  | Check formatting without changing files           |
+| `npm run build`         | Production build in `dist/`                       |
+| `npm run preview`       | Serve the production build locally                |
+
+## Tech stack
+
+React 19, Vite, Tailwind CSS v4 (through `@tailwindcss/vite`, with no config file), recharts,
+axios, Vitest with React Testing Library, ESLint and Prettier.
 
 ## Project structure
 
 ```
+index.html                 HTML entry (Vite)
 src/
-  index.js               Entry point
-  Subscription.js        Main screen: form, filter, chart, subscription cards
-  api.js                 Backend calls (axios client configured from REACT_APP_API_URL)
-  utils.js               Pure helpers: dates, currency, validation, grouping by type
-  *.test.js              Jest + React Testing Library tests (the API is mocked)
+  main.jsx                 Mounts <App /> and imports Tailwind (index.css)
+  App.jsx                  Page layout: total, filter, form, chart, cards
+  api.js                   Backend calls (axios client configured from VITE_API_URL)
+  utils.js                 Pure helpers: dates, currency, validation, grouping by type
+  hooks/
+    useSubscriptions.js    Loads the list; add/remove actions; loading and error state
+  components/
+    SubscriptionForm.jsx   Add form with validation
+    SubscriptionCard.jsx   One subscription, with the renewal status and delete confirmation
+    TypeFilter.jsx         Filter select built from the data
+    SpendChart.jsx         Pie chart of spend per type (lazy-loaded)
+    ErrorBanner.jsx        Error message with a Retry button
+  *.test.js(x)             Vitest + React Testing Library tests (the API is mocked)
 ```
 
 ## Continuous integration
