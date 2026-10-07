@@ -4,10 +4,11 @@ import { formatPrice } from "../utils";
 const COLORS = ["#6366f1", "#22c55e", "#f97316", "#ef4444"];
 
 // Loaded lazily from App, so recharts is kept out of the initial bundle.
+// `responsive` makes the chart follow its CSS size: full width up to 400px, always square.
 export default function SpendChart({ data }) {
   return (
-    <PieChart width={300} height={300}>
-      <Pie data={data} dataKey="value" nameKey="name" outerRadius={100}>
+    <PieChart responsive style={{ width: "100%", maxWidth: 400, aspectRatio: 1 }}>
+      <Pie data={data} dataKey="value" nameKey="name" outerRadius="80%">
         {data.map((entry, index) => (
           <Cell key={entry.key} fill={COLORS[index % COLORS.length]} />
         ))}

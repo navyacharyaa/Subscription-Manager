@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import ChartErrorBoundary from "./components/ChartErrorBoundary";
 import ErrorBanner from "./components/ErrorBanner";
 import SubscriptionCard from "./components/SubscriptionCard";
 import SubscriptionForm from "./components/SubscriptionForm";
@@ -39,9 +40,11 @@ export default function App() {
     content = (
       <>
         <div className="mt-8 flex justify-center">
-          <Suspense fallback={<div className="h-[300px] w-[300px]" />}>
-            <SpendChart data={typeGroups} />
-          </Suspense>
+          <ChartErrorBoundary>
+            <Suspense fallback={<div className="aspect-square w-full max-w-[400px]" />}>
+              <SpendChart data={typeGroups} />
+            </Suspense>
+          </ChartErrorBoundary>
         </div>
 
         <div className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5">
