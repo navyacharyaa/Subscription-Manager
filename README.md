@@ -1,70 +1,75 @@
-# Getting Started with Create React App
+# Subscription Manager (frontend)
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A small React app for keeping track of recurring subscriptions: add them, see what you spend in
+total and per type, and spot renewals that are coming up (cards with 3 days or less turn red).
 
-## Available Scripts
+## Features
 
-In the project directory, you can run:
+- Add subscriptions with a name, type, price (₹) and optional renewal date, with validation
+- Total spend and a pie chart of spend per type
+- Filter by type. The options come from your data, and types are matched case-insensitively.
+- Renewal countdown ("Renews tomorrow", "Overdue by 2 days", …)
+- Delete with an inline confirmation
+- Loading, empty and error states (with retry)
 
-### `npm start`
+## Requirements
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- Node.js 24 (see `.nvmrc`)
+- The subscription backend API running and reachable. By default the app expects it at
+  `http://localhost:8080`.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### Backend API contract
 
-### `npm test`
+| Method   | Path                  | Body / response                                                                    |
+| -------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `GET`    | `/subscriptions`      | Responds with `[{ id, name, type, price, renewalDate }]`                           |
+| `POST`   | `/subscriptions`      | Body: `{ name, type, price, renewalDate }` (`renewalDate`: `YYYY-MM-DD` or `null`) |
+| `DELETE` | `/subscriptions/{id}` | —                                                                                  |
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+The backend must allow CORS from the frontend origin (`http://localhost:3000` in development).
 
-### `npm run build`
+## Getting started
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+npm install
+cp .env.example .env.local   # then edit REACT_APP_API_URL if your backend isn't on :8080
+npm start                    # http://localhost:3000
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+### Configuration
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+| Variable            | Default                 | Description                                  |
+| ------------------- | ----------------------- | -------------------------------------------- |
+| `REACT_APP_API_URL` | `http://localhost:8080` | Base URL of the backend (no trailing slash). |
 
-### `npm run eject`
+Create React App reads these values at build time, so you have to restart `npm start` or rebuild
+after changing them.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Scripts
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+| Command                 | What it does                                     |
+| ----------------------- | ------------------------------------------------ |
+| `npm start`             | Dev server with hot reload                       |
+| `npm test`              | Tests in watch mode                              |
+| `npm run test:ci`       | Tests once (what CI runs)                        |
+| `npm run test:coverage` | Tests once with a coverage report in `coverage/` |
+| `npm run lint`          | ESLint; fails on any warning                     |
+| `npm run format`        | Format everything with Prettier                  |
+| `npm run format:check`  | Check formatting without changing files          |
+| `npm run build`         | Production build in `build/`                     |
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Project structure
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+```
+src/
+  index.js               Entry point
+  Subscription.js        Main screen: form, filter, chart, subscription cards
+  api.js                 Backend calls (axios client configured from REACT_APP_API_URL)
+  utils.js               Pure helpers: dates, currency, validation, grouping by type
+  *.test.js              Jest + React Testing Library tests (the API is mocked)
+```
 
-## Learn More
+## Continuous integration
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+`.github/workflows/ci.yml` runs on every push to `main`/`master` and on every pull request. It
+checks formatting, then runs lint, the tests and a production build.
