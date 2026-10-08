@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { UNCATEGORIZED, daysUntil, describeRenewal, formatPrice } from "../utils";
+import { UNCATEGORIZED, daysUntil, describeRenewal, formatPrice, isUrgent } from "../utils";
 
 const smallButton = "cursor-pointer rounded px-3 py-1 text-sm font-medium disabled:cursor-wait";
 
@@ -32,7 +32,7 @@ export default function SubscriptionCard({ subscription: s, onDelete }) {
   };
 
   const days = daysUntil(s.renewalDate);
-  const urgent = days !== null && days <= 3;
+  const urgent = isUrgent(days);
 
   return (
     <div className={`rounded-xl p-5 transition-colors ${urgent ? "bg-red-900" : "bg-slate-800"}`}>

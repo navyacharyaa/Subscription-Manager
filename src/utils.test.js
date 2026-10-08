@@ -3,8 +3,12 @@ import {
   describeRenewal,
   formatPrice,
   groupSpendByType,
+  isUrgent,
+  matchesSearch,
   parseLocalDate,
+  sortSubscriptions,
   sumPrices,
+  upcomingRenewals,
   validateSubscription,
 } from "./utils";
 
@@ -100,5 +104,94 @@ describe("groupSpendByType", () => {
 
   test("returns an empty list for no subscriptions", () => {
     expect(groupSpendByType([])).toEqual([]);
+  });
+});
+
+describe("isUrgent", () => {
+  test.each([
+    [null, false],
+    [-2, true],
+    [0, true],
+    [3, true],
+    [4, false],
+  ])("%p → %p", (days, expected) => {
+    expect(isUrgent(days)).toBe(expected);
+  });
+});
+
+describe("upcomingRenewals", () => {
+  const today = new Date(2026, 9, 7, 9, 0);
+  const subs = [
+    { id: 1, name: "Later", renewalDate: "2026-10-20" },
+    { id: 2, name: "Week", renewalDate: "2026-10-14" },
+    { id: 3, name: "Overdue", renewalDate: "2026-10-05" },
+    { id: 4, name: "Today", renewalDate: "2026-10-07" },
+    { id: 5, name: "No date", renewalDate: null },
+  ];
+
+  test("returns overdue and upcoming renewals within the window, soonest first", () => {
+    const result = upcomingRenewals(subs, 7, today);
+    expect(result.map(({ sub, days }) => [sub.name, days])).toEqual([
+      ["Overdue", -2],
+      ["Today", 0],
+      ["Week", 7],
+    ]);
+  });
+
+  test("respects a smaller window", () => {
+    expect(upcomingRenewals(subs, 3, today).map(({ sub }) => sub.name)).toEqual([
+      "Overdue",
+      "Today",
+    ]);
+  });
+});
+
+describe("matchesSearch", () => {
+  const sub = { name: "Netflix Premium", type: "OTT" };
+
+  test.each([
+    ["", true],
+    ["   ", true],
+    ["netflix", true],
+    ["  PREMIUM ", true],
+    ["ott", true],
+    ["spotify", false],
+  ])("%p → %p", (query, expected) => {
+    expect(matchesSearch(sub, query)).toBe(expected);
+  });
+
+  test("handles missing fields", () => {
+    expect(matchesSearch({ name: "iCloud", type: null }, "cloud")).toBe(true);
+  });
+});
+
+describe("sortSubscriptions", () => {
+  const today = new Date(2026, 9, 7);
+  const subs = [
+    { id: 1, name: "spotify", price: 119, renewalDate: "2026-10-19" },
+    { id: 2, name: "Netflix", price: 649, renewalDate: "2026-10-09" },
+    { id: 3, name: "iCloud", price: 75, renewalDate: null },
+    { id: 4, name: "Hotstar", price: 299, renewalDate: "2026-10-04" },
+    { id: 5, name: "Apple Music", price: 119, renewalDate: null },
+  ];
+  const names = (sortBy) => sortSubscriptions(subs, sortBy, today).map((s) => s.name);
+
+  test("next renewal: overdue first, no date last, ties by name", () => {
+    expect(names("renewal")).toEqual(["Hotstar", "Netflix", "spotify", "Apple Music", "iCloud"]);
+  });
+
+  test("price high to low and low to high, ties by name", () => {
+    expect(names("price-desc")).toEqual(["Netflix", "Hotstar", "Apple Music", "spotify", "iCloud"]);
+    expect(names("price-asc")).toEqual(["iCloud", "Apple Music", "spotify", "Hotstar", "Netflix"]);
+  });
+
+  test("name ignores case", () => {
+    expect(names("name")).toEqual(["Apple Music", "Hotstar", "iCloud", "Netflix", "spotify"]);
+  });
+
+  test("does not mutate the input and falls back to renewal order", () => {
+    const copy = [...subs];
+    expect(names("bogus")).toEqual(names("renewal"));
+    expect(subs).toEqual(copy);
   });
 });

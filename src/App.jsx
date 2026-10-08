@@ -1,18 +1,31 @@
 import { lazy, Suspense, useState } from "react";
 import ChartErrorBoundary from "./components/ChartErrorBoundary";
 import ErrorBanner from "./components/ErrorBanner";
+import ListControls from "./components/ListControls";
 import SubscriptionCard from "./components/SubscriptionCard";
 import SubscriptionForm from "./components/SubscriptionForm";
-import TypeFilter from "./components/TypeFilter";
+import UpcomingRenewals from "./components/UpcomingRenewals";
+import { useRenewalReminders } from "./hooks/useRenewalReminders";
 import { useSubscriptions } from "./hooks/useSubscriptions";
-import { ALL_TYPES, formatPrice, groupSpendByType, sumPrices, typeKey } from "./utils";
+import {
+  ALL_TYPES,
+  formatPrice,
+  groupSpendByType,
+  matchesSearch,
+  sortSubscriptions,
+  sumPrices,
+  typeKey,
+} from "./utils";
 
 // recharts is most of the bundle, so the chart is loaded on demand.
 const SpendChart = lazy(() => import("./components/SpendChart"));
 
 export default function App() {
   const { subs, loading, error, refresh, add, remove } = useSubscriptions();
+  const reminders = useRenewalReminders(subs, !loading);
   const [filter, setFilter] = useState(ALL_TYPES);
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState("renewal");
 
   // One entry per type; drives the chart, the filter options and the type suggestions.
   const typeGroups = groupSpendByType(subs);
@@ -20,8 +33,20 @@ export default function App() {
   // Fall back to "All" if the selected type no longer exists (e.g. its last subscription was deleted).
   const activeFilter = typeGroups.some((t) => t.key === filter) ? filter : ALL_TYPES;
 
-  const filteredSubs =
-    activeFilter === ALL_TYPES ? subs : subs.filter((s) => typeKey(s.type) === activeFilter);
+  const visibleSubs = sortSubscriptions(
+    subs.filter(
+      (s) =>
+        (activeFilter === ALL_TYPES || typeKey(s.type) === activeFilter) &&
+        matchesSearch(s, search),
+    ),
+    sortBy,
+  );
+  const isFiltered = activeFilter !== ALL_TYPES || search.trim() !== "";
+
+  const clearFilters = () => {
+    setFilter(ALL_TYPES);
+    setSearch("");
+  };
 
   let content;
   if (loading) {
@@ -47,11 +72,41 @@ export default function App() {
           </ChartErrorBoundary>
         </div>
 
-        <div className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5">
-          {filteredSubs.map((s) => (
-            <SubscriptionCard key={s.id} subscription={s} onDelete={remove} />
-          ))}
-        </div>
+        <ListControls
+          search={search}
+          onSearch={setSearch}
+          typeFilter={{
+            groups: typeGroups,
+            total: subs.length,
+            value: activeFilter,
+            onChange: setFilter,
+          }}
+          sortBy={sortBy}
+          onSort={setSortBy}
+        />
+
+        <p role="status" className="mt-3 text-center text-sm text-slate-300">
+          {isFiltered && `Showing ${visibleSubs.length} of ${subs.length} subscriptions`}
+        </p>
+
+        {visibleSubs.length === 0 ? (
+          <p className="mt-4 text-center text-slate-300">
+            No subscriptions match.{" "}
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="cursor-pointer text-sky-400 underline hover:text-sky-300"
+            >
+              Clear filters
+            </button>
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5">
+            {visibleSubs.map((s) => (
+              <SubscriptionCard key={s.id} subscription={s} onDelete={remove} />
+            ))}
+          </div>
+        )}
       </>
     );
   }
@@ -70,17 +125,14 @@ export default function App() {
         <ErrorBanner message={error} onRetry={refresh} />
       </div>
 
-      <TypeFilter
-        groups={typeGroups}
-        total={subs.length}
-        value={activeFilter}
-        onChange={setFilter}
-      />
+      {!loading && subs.length > 0 && <UpcomingRenewals subs={subs} reminders={reminders} />}
 
-      <SubscriptionForm
-        onAdd={add}
-        typeSuggestions={typeGroups.filter((t) => t.key).map((t) => t.name)}
-      />
+      <div className="mt-6">
+        <SubscriptionForm
+          onAdd={add}
+          typeSuggestions={typeGroups.filter((t) => t.key).map((t) => t.name)}
+        />
+      </div>
 
       {content}
     </div>

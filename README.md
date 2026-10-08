@@ -7,8 +7,13 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 
 - Add subscriptions with a name, type, price (₹) and optional renewal date, with validation
 - Total spend and a pie chart of spend per type
-- Filter by type. The options come from your data, and types are matched case-insensitively.
-- Renewal countdown ("Renews tomorrow", "Overdue by 2 days", …)
+- An "Upcoming renewals" panel listing everything due in the next 7 days, overdue renewals
+  included, with the total amount due
+- Optional browser reminders, 3 days before a renewal. Each one is shown once. They only fire
+  while the page is open, because there's no push backend.
+- Search by name or type, filter by type, and sort by next renewal, price or name. Filter options
+  come from your data, and types are matched case-insensitively.
+- Renewal countdown on each card ("Renews tomorrow", "Overdue by 2 days", …)
 - Delete with an inline confirmation
 - Loading, empty and error states (with retry)
 
@@ -76,9 +81,12 @@ src/
   utils.js                 Pure helpers: dates, currency, validation, grouping by type
   hooks/
     useSubscriptions.js    Loads the list; add/remove actions; loading and error state
+    useRenewalReminders.js Opt-in browser notifications for upcoming renewals
   components/
     SubscriptionForm.jsx   Add form with validation
     SubscriptionCard.jsx   One subscription, with the renewal status and delete confirmation
+    UpcomingRenewals.jsx   Next-7-days panel with the reminder control
+    ListControls.jsx       Search, type filter and sort above the cards
     TypeFilter.jsx         Filter select built from the data
     SpendChart.jsx         Pie chart of spend per type (lazy-loaded)
     ErrorBanner.jsx        Error message with a Retry button

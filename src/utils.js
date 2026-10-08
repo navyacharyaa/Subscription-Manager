@@ -67,3 +67,54 @@ export const validateSubscription = (form) => {
   }
   return errors;
 };
+
+// Renewals this close (or already overdue) are highlighted and trigger reminders.
+export const URGENT_DAYS = 3;
+export const UPCOMING_DAYS = 7;
+
+export const isUrgent = (days) => days !== null && days <= URGENT_DAYS;
+
+// Subscriptions renewing within `withinDays`, overdue ones included, soonest first.
+export const upcomingRenewals = (subs, withinDays, today = new Date()) =>
+  subs
+    .map((sub) => ({ sub, days: daysUntil(sub.renewalDate, today) }))
+    .filter(({ days }) => days !== null && days <= withinDays)
+    .sort((a, b) => a.days - b.days || compareNames(a.sub, b.sub));
+
+// Case-insensitive match on name or type; an empty query matches everything.
+export const matchesSearch = (sub, query) => {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [sub.name, sub.type].some((field) => (field || "").toLowerCase().includes(q));
+};
+
+export const SORT_OPTIONS = [
+  { value: "renewal", label: "Next renewal" },
+  { value: "price-desc", label: "Price: high to low" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "name", label: "Name (A–Z)" },
+];
+
+const compareNames = (a, b) =>
+  (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
+
+const priceOf = (sub) => Number(sub.price) || 0;
+
+// Returns a new array; ties are broken by name so the order is stable and predictable.
+export const sortSubscriptions = (subs, sortBy, today = new Date()) => {
+  const byRenewal = (a, b) => {
+    const da = daysUntil(a.renewalDate, today);
+    const db = daysUntil(b.renewalDate, today);
+    if (da === db) return 0;
+    if (da === null) return 1; // no date: last
+    if (db === null) return -1;
+    return da - db;
+  };
+  const comparators = {
+    renewal: (a, b) => byRenewal(a, b) || compareNames(a, b),
+    "price-desc": (a, b) => priceOf(b) - priceOf(a) || compareNames(a, b),
+    "price-asc": (a, b) => priceOf(a) - priceOf(b) || compareNames(a, b),
+    name: compareNames,
+  };
+  return [...subs].sort(comparators[sortBy] ?? comparators.renewal);
+};
