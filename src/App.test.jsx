@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { getSubscriptions, createSubscription, deleteSubscription } from "./api";
+import { actionsButton, chooseAction } from "./test/listActions";
 
 vi.mock("./api");
 
@@ -103,40 +104,46 @@ test("shows an error when adding fails and keeps the form contents", async () =>
 });
 
 const deleteSpotify = () => {
-  userEvent.click(screen.getByRole("button", { name: "Delete Spotify" }));
-  userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+  chooseAction("Spotify", "Delete");
+  userEvent.click(screen.getByRole("button", { name: "Delete subscription" }));
 };
 
 test("asks for confirmation, then deletes a subscription by id", async () => {
   getSubscriptions.mockResolvedValueOnce([NETFLIX, SPOTIFY]).mockResolvedValueOnce([SPOTIFY]);
   deleteSubscription.mockResolvedValue({});
   render(<App />);
+  await screen.findByRole("heading", { name: "Netflix" });
 
-  userEvent.click(await screen.findByRole("button", { name: "Delete Netflix" }));
+  chooseAction("Netflix", "Delete");
+  const dialog = screen.getByRole("dialog", { name: "Delete Netflix?" });
   expect(deleteSubscription).not.toHaveBeenCalled();
-  expect(screen.getByText("Delete Netflix?")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  // Focus starts on the safe choice.
+  expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
 
-  userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+  userEvent.click(within(dialog).getByRole("button", { name: "Delete subscription" }));
 
   await waitFor(() =>
     expect(screen.queryByRole("heading", { name: "Netflix" })).not.toBeInTheDocument(),
   );
   expect(deleteSubscription).toHaveBeenCalledWith(1);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  // The row is gone, so focus goes to the list's heading rather than being lost.
+  expect(screen.getByRole("heading", { name: "Subscriptions" })).toHaveFocus();
 });
 
 test.each([
   ["the Cancel button", () => userEvent.click(screen.getByRole("button", { name: "Cancel" }))],
-  ["Escape", () => userEvent.keyboard("{Escape}")],
+  ["Escape", () => fireEvent(screen.getByRole("dialog"), new Event("cancel"))],
 ])("cancelling the confirmation with %s keeps the subscription", async (_, cancel) => {
   getSubscriptions.mockResolvedValue([NETFLIX]);
   render(<App />);
+  await screen.findByRole("heading", { name: "Netflix" });
 
-  userEvent.click(await screen.findByRole("button", { name: "Delete Netflix" }));
+  chooseAction("Netflix", "Delete");
   cancel();
 
-  expect(screen.queryByText("Delete Netflix?")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Delete Netflix" })).toHaveFocus();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(actionsButton("Netflix")).toHaveFocus();
   expect(deleteSubscription).not.toHaveBeenCalled();
 });
 
@@ -144,12 +151,14 @@ test("shows an error when deleting fails", async () => {
   getSubscriptions.mockResolvedValue([NETFLIX]);
   deleteSubscription.mockRejectedValue(new Error("500"));
   render(<App />);
+  await screen.findByRole("heading", { name: "Netflix" });
 
-  userEvent.click(await screen.findByRole("button", { name: "Delete Netflix" }));
-  userEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+  chooseAction("Netflix", "Delete");
+  userEvent.click(screen.getByRole("button", { name: "Delete subscription" }));
 
   expect(await screen.findByText(/couldn't delete the subscription/i)).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Netflix" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
 test("builds filter options from the data and filters case-insensitively", async () => {

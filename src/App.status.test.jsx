@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { getSubscriptions, updateSubscription } from "./api";
+import { actionsButton, chooseAction } from "./test/listActions";
 
 vi.mock("./api");
 
@@ -77,12 +78,12 @@ test("marks paused and cancelled cards, without a renewal countdown", async () =
 
   const spotify = within(card("Spotify"));
   expect(spotify.getByText("Paused")).toBeInTheDocument();
-  expect(spotify.getByText("Paused: won't renew until resumed")).toBeInTheDocument();
+  expect(spotify.getByText("Won't renew until resumed")).toBeInTheDocument();
   expect(spotify.queryByText(/renews/i)).not.toBeInTheDocument();
 
   const prime = within(card("Prime"));
   expect(prime.getByText("Cancelled")).toBeInTheDocument();
-  expect(prime.getByText("Cancelled: no further charges")).toBeInTheDocument();
+  expect(prime.getByText("No further charges")).toBeInTheDocument();
 
   expect(within(card("Netflix")).getByText("Renews in 2 days")).toBeInTheDocument();
 });
@@ -102,15 +103,23 @@ test("sorts inactive subscriptions last by next renewal (ties by name)", async (
   expect(cardNames()).toEqual(["Netflix", "Prime", "Spotify"]);
 });
 
-describe("quick status actions", () => {
-  test("pause sends the full subscription with the new status and focuses Resume", async () => {
+// The menu offers the actions that fit the current status.
+const menuItems = (name) => {
+  userEvent.click(actionsButton(name));
+  const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
+  userEvent.keyboard("{Escape}");
+  return items;
+};
+
+describe("status actions in the menu", () => {
+  test("pause sends the full subscription with the new status; focus returns to the menu", async () => {
     await renderApp([NETFLIX]);
     updateSubscription.mockResolvedValue({ ...NETFLIX, status: "PAUSED" });
     getSubscriptions.mockResolvedValue([{ ...NETFLIX, status: "PAUSED" }]);
 
-    userEvent.click(screen.getByRole("button", { name: "Pause Netflix" }));
+    chooseAction("Netflix", "Pause");
 
-    const resume = await screen.findByRole("button", { name: "Resume Netflix" });
+    expect(await within(card("Netflix")).findByText("Paused")).toBeInTheDocument();
     expect(updateSubscription).toHaveBeenCalledWith(1, {
       name: "Netflix",
       type: "OTT",
@@ -119,29 +128,30 @@ describe("quick status actions", () => {
       billingCycle: "MONTHLY",
       status: "PAUSED",
     });
-    expect(resume).toHaveFocus();
-    expect(within(card("Netflix")).getByText("Paused")).toBeInTheDocument();
+    expect(actionsButton("Netflix")).toHaveFocus();
+    expect(menuItems("Netflix")).toEqual(["Edit", "Resume", "Mark as cancelled", "Delete"]);
   });
 
-  test("resume and mark cancelled", async () => {
+  test("resume and mark as cancelled", async () => {
     await renderApp([SPOTIFY]);
     updateSubscription.mockResolvedValue({});
 
     getSubscriptions.mockResolvedValue([{ ...SPOTIFY, status: "ACTIVE" }]);
-    userEvent.click(screen.getByRole("button", { name: "Resume Spotify" }));
-    expect(await screen.findByRole("button", { name: "Pause Spotify" })).toHaveFocus();
+    chooseAction("Spotify", "Resume");
+    expect(await within(card("Spotify")).findByText("Active")).toBeInTheDocument();
     expect(updateSubscription).toHaveBeenLastCalledWith(
       2,
       expect.objectContaining({ status: "ACTIVE" }),
     );
 
     getSubscriptions.mockResolvedValue([{ ...SPOTIFY, status: "CANCELLED" }]);
-    userEvent.click(screen.getByRole("button", { name: "Mark Spotify as cancelled" }));
-    expect(await screen.findByRole("button", { name: "Reactivate Spotify" })).toHaveFocus();
+    chooseAction("Spotify", "Mark as cancelled");
+    expect(await within(card("Spotify")).findByText("Cancelled")).toBeInTheDocument();
     expect(updateSubscription).toHaveBeenLastCalledWith(
       2,
       expect.objectContaining({ status: "CANCELLED" }),
     );
+    expect(menuItems("Spotify")).toEqual(["Edit", "Reactivate", "Delete"]);
   });
 
   test("reactivate a cancelled subscription", async () => {
@@ -149,9 +159,9 @@ describe("quick status actions", () => {
     updateSubscription.mockResolvedValue({});
     getSubscriptions.mockResolvedValue([NETFLIX, { ...PRIME, status: "ACTIVE" }]);
 
-    userEvent.click(screen.getByRole("button", { name: "Reactivate Prime" }));
+    chooseAction("Prime", "Reactivate");
 
-    expect(await screen.findByRole("button", { name: "Pause Prime" })).toHaveFocus();
+    expect(await within(card("Prime")).findByText("Active")).toBeInTheDocument();
     expect(updateSubscription).toHaveBeenCalledWith(
       3,
       expect.objectContaining({ status: "ACTIVE", billingCycle: "YEARLY", price: 1499 }),
@@ -162,11 +172,11 @@ describe("quick status actions", () => {
     await renderApp([NETFLIX]);
     updateSubscription.mockRejectedValue(new Error("Network Error"));
 
-    userEvent.click(screen.getByRole("button", { name: "Pause Netflix" }));
+    chooseAction("Netflix", "Pause");
 
     expect(await screen.findByText(/couldn't save your changes/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pause Netflix" })).toBeEnabled();
-    expect(within(card("Netflix")).queryByText("Paused")).not.toBeInTheDocument();
+    expect(within(card("Netflix")).getByText("Active")).toBeInTheDocument();
+    expect(menuItems("Netflix")).toContain("Pause");
   });
 });
 
@@ -191,17 +201,18 @@ test("changes status from the edit form", async () => {
   updateSubscription.mockResolvedValue({});
   getSubscriptions.mockResolvedValue([{ ...NETFLIX, status: "CANCELLED" }]);
 
-  userEvent.click(screen.getByRole("button", { name: "Edit Netflix" }));
-  const editor = within(card("Netflix"));
+  chooseAction("Netflix", "Edit");
+  const editor = within(screen.getByRole("dialog", { name: "Edit Netflix" }));
   expect(editor.getByLabelText("Status")).toHaveValue("ACTIVE");
   userEvent.selectOptions(editor.getByLabelText("Status"), "CANCELLED");
-  userEvent.click(editor.getByRole("button", { name: "Save" }));
+  userEvent.click(editor.getByRole("button", { name: "Save changes" }));
 
-  expect(await screen.findByText("Cancelled: no further charges")).toBeInTheDocument();
+  expect(await screen.findByText("No further charges")).toBeInTheDocument();
   expect(updateSubscription).toHaveBeenCalledWith(
     1,
     expect.objectContaining({ status: "CANCELLED" }),
   );
-  // The add form at the top has no status field: new subscriptions start active.
-  expect(screen.queryAllByLabelText("Status")).toHaveLength(1); // just the filter
+  // The add form has no status field (new subscriptions start active), so only the filter
+  // and, while it was open, the edit dialog had one.
+  expect(screen.queryAllByLabelText("Status")).toHaveLength(1);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "./cn";
 
@@ -6,7 +6,8 @@ import { cn } from "./cn";
 // page behind it inert, closes it on Escape and returns focus to whatever opened it.
 //
 // Controlled: render with `open` and close via `onClose` (called for Escape, the close button
-// and backdrop clicks). Put the main action in `footer`.
+// and backdrop clicks). Put the main action in `footer`. Mark the element that should get
+// focus first with data-autofocus; focus returns to the opener when it closes.
 export default function Modal({
   open,
   onClose,
@@ -17,14 +18,28 @@ export default function Modal({
   children,
 }) {
   const ref = useRef(null);
+  const returnFocusTo = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
+  // Layout effect: opening and closing happen in the same commit as the state change, so any
+  // focus a parent moves afterwards (e.g. after a deleted row disappears) isn't overridden.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (open && !dialog.open) {
+      returnFocusTo.current = document.activeElement;
+      dialog.showModal();
+      // React's autoFocus runs before the dialog is visible, so it can't work in here. Mark the
+      // element to start on with data-autofocus instead (otherwise the browser picks the first).
+      dialog.querySelector("[data-autofocus]")?.focus();
+    }
+    if (!open && dialog.open) {
+      dialog.close();
+      // Browsers do this for native dialogs; doing it explicitly keeps it reliable everywhere.
+      if (returnFocusTo.current?.isConnected) returnFocusTo.current.focus();
+      returnFocusTo.current = null;
+    }
   }, [open]);
 
   // Escape fires "cancel"; keep the dialog open until the parent says otherwise.
@@ -72,7 +87,7 @@ export default function Modal({
               <X className="size-5" aria-hidden="true" />
             </button>
           </div>
-          <div className="overflow-y-auto px-6 pb-5">{children}</div>
+          {children && <div className="overflow-y-auto px-6 pb-5">{children}</div>}
           {footer && (
             <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-subtle/50 px-6 py-4">
               {footer}

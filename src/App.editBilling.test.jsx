@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { createSubscription, getSubscriptions, updateSubscription } from "./api";
+import { actionsButton, chooseAction } from "./test/listActions";
 
 vi.mock("./api");
 
@@ -50,16 +51,16 @@ describe("billing cycle", () => {
     expect(spend).toHaveTextContent("₹749.00 / month");
     expect(spend).toHaveTextContent("₹8,988.00 / year");
 
-    expect(within(card("Netflix")).getByText("₹649.00 / month")).toBeInTheDocument();
-    expect(within(card("Game Pass")).getByText(/₹1,200.00 \/ year/)).toBeInTheDocument();
-    expect(within(card("Game Pass")).getByText("(₹100.00 / month)")).toBeInTheDocument();
+    expect(card("Netflix")).toHaveTextContent("₹649.00per month");
+    // Yearly plans show the yearly price and what that is per month.
+    expect(card("Game Pass")).toHaveTextContent("₹1,200.00per year · ₹100.00/mo");
   });
 
   test("treats subscriptions without a billing cycle as monthly", async () => {
     getSubscriptions.mockResolvedValue([{ ...NETFLIX, billingCycle: undefined }]);
     render(<App />);
     await screen.findByRole("heading", { name: "Netflix" });
-    expect(within(card("Netflix")).getByText("₹649.00 / month")).toBeInTheDocument();
+    expect(card("Netflix")).toHaveTextContent("₹649.00per month");
   });
 
   test("adds a yearly subscription", async () => {
@@ -109,11 +110,12 @@ describe("editing", () => {
   const openEditor = async () => {
     getSubscriptions.mockResolvedValue([NETFLIX, GAME_PASS]);
     render(<App />);
-    userEvent.click(await screen.findByRole("button", { name: "Edit Netflix" }));
-    return within(card("Netflix"));
+    await screen.findByRole("heading", { name: "Netflix" });
+    chooseAction("Netflix", "Edit");
+    return within(screen.getByRole("dialog", { name: "Edit Netflix" }));
   };
 
-  test("opens a pre-filled form in the card with focus on the name", async () => {
+  test("opens a pre-filled form in a dialog with focus on the name", async () => {
     const editor = await openEditor();
 
     expect(editor.getByLabelText("Name")).toHaveValue("Netflix");
@@ -122,11 +124,11 @@ describe("editing", () => {
     expect(editor.getByLabelText("Price (₹)")).toHaveValue(649);
     expect(editor.getByLabelText("Billed")).toHaveValue("MONTHLY");
     expect(editor.getByLabelText("Renewal date")).toHaveValue("2099-01-01");
-    // The add form at the top keeps its own, separate fields.
+    // The add form keeps its own, separate fields.
     expect(screen.getAllByLabelText("Name")).toHaveLength(2);
   });
 
-  test("saves the changes, refreshes the list and returns focus to Edit", async () => {
+  test("saves the changes, refreshes the list and returns focus to the menu", async () => {
     const editor = await openEditor();
     const updated = { ...NETFLIX, name: "Netflix Premium", price: 7788, billingCycle: "YEARLY" };
     updateSubscription.mockResolvedValue(updated);
@@ -137,7 +139,7 @@ describe("editing", () => {
     userEvent.clear(editor.getByLabelText("Price (₹)"));
     userEvent.type(editor.getByLabelText("Price (₹)"), "7788");
     userEvent.selectOptions(editor.getByLabelText("Billed"), "YEARLY");
-    userEvent.click(editor.getByRole("button", { name: "Save" }));
+    userEvent.click(editor.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByRole("heading", { name: "Netflix Premium" })).toBeInTheDocument();
     expect(updateSubscription).toHaveBeenCalledWith(1, {
@@ -148,8 +150,9 @@ describe("editing", () => {
       billingCycle: "YEARLY",
       status: "ACTIVE",
     });
-    expect(screen.getByRole("button", { name: "Edit Netflix Premium" })).toHaveFocus();
-    expect(within(card("Netflix Premium")).getByText(/₹7,788.00 \/ year/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(actionsButton("Netflix Premium")).toHaveFocus();
+    expect(card("Netflix Premium")).toHaveTextContent("₹7,788.00per year");
   });
 
   test.each([
@@ -157,48 +160,61 @@ describe("editing", () => {
       "the Cancel button",
       (editor) => userEvent.click(editor.getByRole("button", { name: "Cancel" })),
     ],
-    ["Escape", () => userEvent.keyboard("{Escape}")],
+    // Escape makes the browser fire "cancel" on the dialog.
+    ["Escape", () => fireEvent(screen.getByRole("dialog"), new Event("cancel"))],
   ])("cancelling with %s discards changes", async (_, cancel) => {
     const editor = await openEditor();
     userEvent.type(editor.getByLabelText("Name"), " changed");
 
     cancel(editor);
 
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Netflix" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit Netflix" })).toHaveFocus();
+    expect(actionsButton("Netflix")).toHaveFocus();
     expect(updateSubscription).not.toHaveBeenCalled();
+  });
+
+  test("starts fresh each time it opens", async () => {
+    const editor = await openEditor();
+    userEvent.type(editor.getByLabelText("Name"), " changed");
+    userEvent.click(editor.getByRole("button", { name: "Cancel" }));
+
+    chooseAction("Netflix", "Edit");
+    const again = within(screen.getByRole("dialog", { name: "Edit Netflix" }));
+    expect(again.getByLabelText("Name")).toHaveValue("Netflix");
   });
 
   test("validates before saving", async () => {
     const editor = await openEditor();
     userEvent.clear(editor.getByLabelText("Name"));
-    userEvent.click(editor.getByRole("button", { name: "Save" }));
+    userEvent.click(editor.getByRole("button", { name: "Save changes" }));
 
     expect(editor.getByText("Name is required")).toBeInTheDocument();
     expect(updateSubscription).not.toHaveBeenCalled();
   });
 
-  test("keeps the form open and shows the server's field errors", async () => {
+  test("keeps the dialog open and shows the server's field errors", async () => {
     const editor = await openEditor();
     updateSubscription.mockRejectedValue(
       validationError({ price: "Price must have at most 2 decimals" }),
     );
 
-    userEvent.click(editor.getByRole("button", { name: "Save" }));
+    userEvent.click(editor.getByRole("button", { name: "Save changes" }));
 
     expect(await editor.findByText("Price must have at most 2 decimals")).toBeInTheDocument();
     expect(editor.getByLabelText("Price (₹)")).toHaveAttribute("aria-invalid", "true");
-    expect(editor.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(editor.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   test("shows the error banner when saving fails for another reason", async () => {
     const editor = await openEditor();
     updateSubscription.mockRejectedValue(new Error("Network Error"));
 
-    userEvent.click(editor.getByRole("button", { name: "Save" }));
+    userEvent.click(editor.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText(/couldn't save your changes/i)).toBeInTheDocument();
-    await waitFor(() => expect(editor.getByRole("button", { name: "Save" })).toBeEnabled());
+    await waitFor(() => expect(editor.getByRole("button", { name: "Save changes" })).toBeEnabled());
     expect(editor.getByLabelText("Name")).toHaveValue("Netflix");
   });
 });

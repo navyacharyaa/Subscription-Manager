@@ -1,18 +1,16 @@
 import { ALL_TYPES } from "../utils";
+import { Label, Select } from "./ui/Field";
 
 // `groups` comes from groupSpendByType, so the options always match the data.
 export default function TypeFilter({ groups, total, value, onChange }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor="sub-filter" className="text-sm font-medium">
-        Filter by type
-      </label>
-      <select
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor="sub-filter">Filter by type</Label>
+      <Select
         id="sub-filter"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={groups.length === 0}
-        className="rounded border border-line-strong bg-surface px-2 py-1.5 text-fg disabled:opacity-60"
       >
         <option value={ALL_TYPES}>All ({total})</option>
         {groups.map((t) => (
@@ -20,7 +18,7 @@ export default function TypeFilter({ groups, total, value, onChange }) {
             {t.name} ({t.count})
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

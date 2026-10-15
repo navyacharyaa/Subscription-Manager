@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import DataTools from "./components/DataTools";
 import ErrorBanner from "./components/ErrorBanner";
 import AppShell from "./components/layout/AppShell";
-import ListControls from "./components/ListControls";
 import Overview from "./components/overview/Overview";
-import SubscriptionCard from "./components/SubscriptionCard";
+import DeleteSubscriptionModal from "./components/subscriptions/DeleteSubscriptionModal";
+import EditSubscriptionModal from "./components/subscriptions/EditSubscriptionModal";
+import SubscriptionList from "./components/subscriptions/SubscriptionList";
 import SubscriptionForm from "./components/SubscriptionForm";
 import UpcomingRenewals from "./components/UpcomingRenewals";
 import { useBudget } from "./hooks/useBudget";
@@ -21,6 +23,8 @@ import {
   sortSubscriptions,
   statusOf,
   sumMonthlyCosts,
+  toFormValues,
+  toPayload,
   typeKey,
   upcomingRenewals,
 } from "./utils";
@@ -33,6 +37,9 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState(ALL_STATUSES);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("renewal");
+  // Which subscription's edit or delete dialog is open (UI state only).
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
 
   // One entry per type, across all subscriptions: drives the type filter and suggestions.
   const typeGroups = groupSpendByType(subs);
@@ -74,76 +81,25 @@ export default function App() {
     document.getElementById("sub-name")?.focus({ preventScroll: true });
   };
 
+  // Same request the cards used to make: every current value, with the new status.
+  const changeStatus = (sub, status) => update(sub.id, { ...toPayload(toFormValues(sub)), status });
+
+  const confirmDelete = async (id) => {
+    const result = await remove(id);
+    // Close the dialog now, then move focus: the deleted row's actions button is gone, so the
+    // dialog can't hand focus back to it.
+    flushSync(() => setDeleting(null));
+    if (result.ok) document.getElementById("subscriptions-heading")?.focus();
+    return result;
+  };
+
+  const listActions = { onEdit: setEditing, onDelete: setDeleting, onStatus: changeStatus };
+
   const clearFilters = () => {
     setFilter(ALL_TYPES);
     setStatusFilter(ALL_STATUSES);
     setSearch("");
   };
-
-  let content;
-  if (loading) {
-    content = (
-      <p role="status" className="mt-6 text-center text-fg-muted">
-        Loading subscriptions…
-      </p>
-    );
-  } else if (subs.length === 0) {
-    content = !error && (
-      <p className="mt-6 text-center text-fg-muted">
-        No subscriptions yet. Add your first one above.
-      </p>
-    );
-  } else {
-    content = (
-      <>
-        <ListControls
-          typeFilter={{
-            groups: typeGroups,
-            total: subs.length,
-            value: activeFilter,
-            onChange: setFilter,
-          }}
-          statusFilter={{
-            value: statusFilter,
-            onChange: setStatusFilter,
-            counts: statusCounts,
-            total: subs.length,
-          }}
-          sortBy={sortBy}
-          onSort={setSortBy}
-        />
-
-        <p role="status" className="mt-3 text-center text-sm text-fg-muted">
-          {isFiltered && `Showing ${visibleSubs.length} of ${subs.length} subscriptions`}
-        </p>
-
-        {visibleSubs.length === 0 ? (
-          <p className="mt-4 text-center text-fg-muted">
-            No subscriptions match.{" "}
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="cursor-pointer font-medium text-primary-soft-fg underline hover:text-primary"
-            >
-              Clear filters
-            </button>
-          </p>
-        ) : (
-          <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5">
-            {visibleSubs.map((s) => (
-              <SubscriptionCard
-                key={s.id}
-                subscription={s}
-                onUpdate={update}
-                onDelete={remove}
-                typeSuggestions={typeSuggestions}
-              />
-            ))}
-          </div>
-        )}
-      </>
-    );
-  }
 
   const sectionHeading = "text-lg font-semibold tracking-tight text-fg";
 
@@ -191,7 +147,7 @@ export default function App() {
           aria-labelledby="subscriptions-heading"
           className="scroll-mt-24"
         >
-          <h2 id="subscriptions-heading" className={sectionHeading}>
+          <h2 id="subscriptions-heading" tabIndex={-1} className={`${sectionHeading} outline-none`}>
             Subscriptions
           </h2>
           <div
@@ -201,7 +157,34 @@ export default function App() {
             <h3 className="text-base font-semibold text-fg">Add a subscription</h3>
             <SubscriptionForm onSubmit={add} typeSuggestions={typeSuggestions} />
           </div>
-          {content}
+          <div className="mt-6">
+            <SubscriptionList
+              loading={loading}
+              subs={subs}
+              loadFailed={Boolean(error)}
+              visibleSubs={visibleSubs}
+              controls={{
+                typeFilter: {
+                  groups: typeGroups,
+                  total: subs.length,
+                  value: activeFilter,
+                  onChange: setFilter,
+                },
+                statusFilter: {
+                  value: statusFilter,
+                  onChange: setStatusFilter,
+                  counts: statusCounts,
+                  total: subs.length,
+                },
+              }}
+              sortBy={sortBy}
+              onSort={setSortBy}
+              isFiltered={isFiltered}
+              onClearFilters={clearFilters}
+              filterKey={[activeFilter, statusFilter, search.trim(), sortBy].join("|")}
+              actions={listActions}
+            />
+          </div>
         </section>
 
         <section id="data" aria-labelledby="data-heading" className="scroll-mt-24">
@@ -211,6 +194,18 @@ export default function App() {
           {!loading && <DataTools subs={subs} onImport={importMany} />}
         </section>
       </div>
+
+      <EditSubscriptionModal
+        subscription={editing}
+        onSave={update}
+        onClose={() => setEditing(null)}
+        typeSuggestions={typeSuggestions}
+      />
+      <DeleteSubscriptionModal
+        subscription={deleting}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleting(null)}
+      />
     </AppShell>
   );
 }

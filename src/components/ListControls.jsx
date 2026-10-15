@@ -1,24 +1,20 @@
 import { ALL_STATUSES, SORT_OPTIONS, STATUSES } from "../utils";
 import TypeFilter from "./TypeFilter";
+import { Label, Select } from "./ui/Field";
 
-const fieldClass = "rounded border border-line-strong bg-surface px-2 py-1.5 text-fg";
-
-// `statusFilter` is { value, onChange, counts } with counts per status and `total`.
-// Search lives in the top bar; these refine the list below it.
+// Filters and sort for the list. Search lives in the top bar.
+// `statusFilter` is { value, onChange, counts, total } with counts per status.
 export default function ListControls({ typeFilter, statusFilter, sortBy, onSort }) {
   return (
-    <div className="mt-8 flex flex-wrap items-end justify-center gap-4">
+    <div className="grid gap-3 sm:grid-cols-3">
       <TypeFilter {...typeFilter} />
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="sub-status" className="text-sm font-medium">
-          Status
-        </label>
-        <select
+      <div className="min-w-0 space-y-1.5">
+        <Label htmlFor="sub-status">Status</Label>
+        <Select
           id="sub-status"
           value={statusFilter.value}
           onChange={(e) => statusFilter.onChange(e.target.value)}
-          className={fieldClass}
         >
           <option value={ALL_STATUSES}>All ({statusFilter.total})</option>
           {STATUSES.map((st) => (
@@ -26,25 +22,18 @@ export default function ListControls({ typeFilter, statusFilter, sortBy, onSort 
               {st.label} ({statusFilter.counts[st.value]})
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="sub-sort" className="text-sm font-medium">
-          Sort by
-        </label>
-        <select
-          id="sub-sort"
-          value={sortBy}
-          onChange={(e) => onSort(e.target.value)}
-          className={fieldClass}
-        >
+      <div className="min-w-0 space-y-1.5">
+        <Label htmlFor="sub-sort">Sort by</Label>
+        <Select id="sub-sort" value={sortBy} onChange={(e) => onSort(e.target.value)}>
           {SORT_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
     </div>
   );

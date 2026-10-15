@@ -71,7 +71,13 @@ export default function SubscriptionForm({
       <label htmlFor={id("name")} className={labelClass}>
         Name
       </label>
-      <input {...fieldProps("name")} required autoComplete="off" autoFocus={autoFocus} />
+      <input
+        {...fieldProps("name")}
+        required
+        autoComplete="off"
+        // Inside a dialog React's autoFocus is too early; Modal focuses data-autofocus instead.
+        data-autofocus={autoFocus || undefined}
+      />
       {fieldError("name")}
 
       <label htmlFor={id("type")} className={labelClass}>
