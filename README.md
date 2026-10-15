@@ -13,6 +13,13 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
   reminders. The header shows how much they save per month.
 - Total spend per month and per year, and a pie chart of monthly spend per type. Yearly plans
   count as a twelfth of their price per month, so plans with different cycles add up correctly.
+- An optional monthly budget with a progress bar. It warns from 90% used and when you go over.
+  It's saved in this browser only (local storage), not on the server.
+- CSV export and import. Export downloads every subscription. Import shows a preview first,
+  with valid rows, rows with errors and their line numbers, and duplicates of existing
+  subscriptions, which are skipped. It saves all or nothing. Columns are matched by header name;
+  only `name` and `price` are required. Values a spreadsheet would treat as formulas are
+  neutralised on export.
 - An "Upcoming renewals" panel listing everything due in the next 7 days, with the total amount
   due
 - Renewal dates move forward automatically. Once a stored date has passed, the app shows the next
@@ -87,18 +94,22 @@ axios, Vitest with React Testing Library, ESLint and Prettier.
 index.html                 HTML entry (Vite)
 src/
   main.jsx                 Mounts <App /> and imports Tailwind (index.css)
-  App.jsx                  Page layout: total, filter, form, chart, cards
+  App.jsx                  Page layout: totals, budget, form, chart, controls, cards
   api.js                   Backend calls (axios client configured from VITE_API_URL)
   utils.js                 Pure helpers: dates, currency, validation, grouping by type
+  csv.js                   CSV writing, parsing and import checks
   hooks/
-    useSubscriptions.js    Loads the list; add/remove actions; loading and error state
+    useSubscriptions.js    Loads the list; add/update/remove/import; loading and errors
     useRenewalReminders.js Opt-in browser notifications for upcoming renewals
+    useBudget.js           Monthly budget, kept in local storage
   components/
-    SubscriptionForm.jsx   Add form with validation
-    SubscriptionCard.jsx   One subscription, with the renewal status and delete confirmation
+    SubscriptionForm.jsx   Add and edit form with validation and server field errors
+    SubscriptionCard.jsx   One subscription: renewal status, edit, pause/cancel, delete
     UpcomingRenewals.jsx   Next-7-days panel with the reminder control
-    ListControls.jsx       Search, type filter and sort above the cards
+    ListControls.jsx       Search, type and status filters, and sort above the cards
     TypeFilter.jsx         Filter select built from the data
+    BudgetMeter.jsx        Monthly budget bar, warnings and the budget editor
+    DataTools.jsx          CSV export, and import with a preview
     SpendChart.jsx         Pie chart of spend per type (lazy-loaded)
     ErrorBanner.jsx        Error message with a Retry button
   *.test.js(x)             Vitest + React Testing Library tests (the API is mocked)

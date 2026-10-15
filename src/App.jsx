@@ -1,10 +1,13 @@
 import { lazy, Suspense, useState } from "react";
+import BudgetMeter from "./components/BudgetMeter";
 import ChartErrorBoundary from "./components/ChartErrorBoundary";
+import DataTools from "./components/DataTools";
 import ErrorBanner from "./components/ErrorBanner";
 import ListControls from "./components/ListControls";
 import SubscriptionCard from "./components/SubscriptionCard";
 import SubscriptionForm from "./components/SubscriptionForm";
 import UpcomingRenewals from "./components/UpcomingRenewals";
+import { useBudget } from "./hooks/useBudget";
 import { useRenewalReminders } from "./hooks/useRenewalReminders";
 import { useSubscriptions } from "./hooks/useSubscriptions";
 import {
@@ -25,7 +28,8 @@ import {
 const SpendChart = lazy(() => import("./components/SpendChart"));
 
 export default function App() {
-  const { subs, loading, error, refresh, add, update, remove } = useSubscriptions();
+  const { subs, loading, error, refresh, add, update, remove, importMany } = useSubscriptions();
+  const { budget, setBudget } = useBudget();
   const reminders = useRenewalReminders(subs, !loading);
   const [filter, setFilter] = useState(ALL_TYPES);
   const [statusFilter, setStatusFilter] = useState(ALL_STATUSES);
@@ -156,6 +160,9 @@ export default function App() {
       <p className="text-center text-sm text-slate-300">
         {formatPrice(monthlyTotal * 12)} / year · yearly plans counted as a twelfth per month
       </p>
+      {!loading && (
+        <BudgetMeter monthlyTotal={monthlyTotal} budget={budget} onSetBudget={setBudget} />
+      )}
       {inactiveSubs.length > 0 && (
         <p className="mt-1 text-center text-sm text-green-300">
           Saving {formatPrice(monthlySavings)} / month with {inactiveSubs.length} paused or
@@ -172,6 +179,8 @@ export default function App() {
       <div className="mt-6">
         <SubscriptionForm onSubmit={add} typeSuggestions={typeSuggestions} />
       </div>
+
+      {!loading && <DataTools subs={subs} onImport={importMany} />}
 
       {content}
     </div>

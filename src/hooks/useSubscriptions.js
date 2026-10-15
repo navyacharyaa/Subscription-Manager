@@ -3,6 +3,7 @@ import {
   createSubscription,
   deleteSubscription,
   getSubscriptions,
+  importSubscriptions,
   updateSubscription,
 } from "../api";
 
@@ -12,7 +13,7 @@ const fieldErrorsFrom = (err) => {
   return errors && Object.keys(errors).length > 0 ? errors : null;
 };
 
-// Loads the subscription list and exposes add/update/remove actions that refresh it.
+// Loads the subscription list and exposes add/update/remove/import actions that refresh it.
 // Actions resolve to { ok: true } on success, or { ok: false, fieldErrors } on failure. When the
 // server rejected specific fields, `fieldErrors` holds its messages for the form to show;
 // otherwise the failure message goes to `error`.
@@ -73,5 +74,11 @@ export function useSubscriptions() {
   const remove = (id) =>
     run(() => deleteSubscription(id), "Couldn't delete the subscription. Please try again.");
 
-  return { subs, loading, error, refresh, add, update, remove };
+  const importMany = (subscriptions) =>
+    run(
+      () => importSubscriptions(subscriptions),
+      "Couldn't import the subscriptions. Nothing was saved; please try again.",
+    );
+
+  return { subs, loading, error, refresh, add, update, remove, importMany };
 }

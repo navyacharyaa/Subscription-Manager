@@ -14,3 +14,7 @@ export const deleteSubscription = (id) => client.delete(`/subscriptions/${id}`);
 
 export const updateSubscription = (id, subscription) =>
   client.put(`/subscriptions/${id}`, subscription).then((res) => res.data);
+
+// Creates all or none (one transaction on the server).
+export const importSubscriptions = (subscriptions) =>
+  client.post("/subscriptions/import", subscriptions).then((res) => res.data);
