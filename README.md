@@ -26,6 +26,8 @@ Point the frontend at it with `VITE_API_URL=http://localhost:8081` in the fronte
 
 - Data lives in `./data/subscriptions.mv.db` and survives restarts. Stop the app and delete
   `data/` to start over.
+- Every commit is written to disk immediately (`WRITE_DELAY=0`), so nothing is lost if the
+  process is killed instead of shut down cleanly.
 - To browse the database, open the H2 console at http://localhost:8081/h2-console. Use the JDBC
   URL `jdbc:h2:file:./data/subscriptions` and the user `sa` with no password. It only accepts
   connections from this machine.
@@ -54,7 +56,8 @@ All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-edito
   "type": "OTT",
   "price": 649.0,
   "renewalDate": "2026-11-01",
-  "billingCycle": "MONTHLY"
+  "billingCycle": "MONTHLY",
+  "status": "ACTIVE"
 }
 ```
 
@@ -63,8 +66,9 @@ All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-edito
 | `name`         | Required, up to 100 characters (trimmed)                          |
 | `type`         | Optional, up to 50 characters. Empty means uncategorized.         |
 | `price`        | Required, 0 or more, at most 2 decimals                           |
-| `renewalDate`  | Optional, `YYYY-MM-DD` or `null`                                  |
+| `renewalDate`  | Optional, `YYYY-MM-DD` or `null`. It can be in the past; clients move it forward by billing periods. |
 | `billingCycle` | Optional, `MONTHLY` (default) or `YEARLY`                         |
+| `status`       | Optional, `ACTIVE` (default), `PAUSED` or `CANCELLED`             |
 
 `id` is assigned by the server and ignored in request bodies.
 

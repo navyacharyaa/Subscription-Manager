@@ -63,7 +63,18 @@ class SubscriptionApiTest {
                     // A JSON number with 2 decimals, which the frontend reads with Number().
                     .andExpect(jsonPath("$.price").value(649.00))
                     .andExpect(jsonPath("$.renewalDate").value("2026-11-01"))
-                    .andExpect(jsonPath("$.billingCycle").value("MONTHLY"));
+                    .andExpect(jsonPath("$.billingCycle").value("MONTHLY"))
+                    .andExpect(jsonPath("$.status").value("ACTIVE"));
+        }
+
+        @Test
+        void acceptsAStatus() throws Exception {
+            postJson(
+                            """
+                            {"name": "Hotstar", "price": 299, "status": "PAUSED"}
+                            """)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("PAUSED"));
         }
 
         @Test
@@ -127,6 +138,10 @@ class SubscriptionApiTest {
                     .andExpect(status().isBadRequest());
             postJson("""
                     {"name": "X", "price": 1, "billingCycle": "WEEKLY"}
+                    """)
+                    .andExpect(status().isBadRequest());
+            postJson("""
+                    {"name": "X", "price": 1, "status": "DELETED"}
                     """)
                     .andExpect(status().isBadRequest());
         }
@@ -194,6 +209,29 @@ class SubscriptionApiTest {
             mvc.perform(get("/subscriptions/{id}", id))
                     .andExpect(jsonPath("$.name").value("Netflix Premium"))
                     .andExpect(jsonPath("$.renewalDate").value("2027-01-01"));
+        }
+
+        @Test
+        void changesTheStatusAndBackToActiveWhenOmitted() throws Exception {
+            long id = createNetflix();
+            String cancelled =
+                    """
+                    {"name": "Netflix", "type": "OTT", "price": 649, "renewalDate": "2026-11-01",
+                     "status": "CANCELLED"}
+                    """;
+            mvc.perform(put("/subscriptions/{id}", id)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(cancelled))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("CANCELLED"));
+            mvc.perform(get("/subscriptions/{id}", id))
+                    .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+            // PUT is a full replace, so leaving status out means the default.
+            mvc.perform(put("/subscriptions/{id}", id)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(NETFLIX))
+                    .andExpect(jsonPath("$.status").value("ACTIVE"));
         }
 
         @Test

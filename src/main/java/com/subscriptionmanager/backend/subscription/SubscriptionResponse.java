@@ -10,7 +10,8 @@ public record SubscriptionResponse(
         String type,
         BigDecimal price,
         LocalDate renewalDate,
-        BillingCycle billingCycle) {
+        BillingCycle billingCycle,
+        SubscriptionStatus status) {
 
     static SubscriptionResponse from(Subscription s) {
         return new SubscriptionResponse(
@@ -19,6 +20,7 @@ public record SubscriptionResponse(
                 s.getType(),
                 s.getPrice(),
                 s.getRenewalDate(),
-                s.getBillingCycle());
+                s.getBillingCycle(),
+                s.getStatus());
     }
 }

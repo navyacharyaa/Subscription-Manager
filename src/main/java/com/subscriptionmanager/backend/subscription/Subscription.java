@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 public class Subscription {
@@ -28,12 +29,21 @@ public class Subscription {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
 
-    /** Next renewal date; null when unknown. */
+    /**
+     * A renewal date (null when unknown). It may be in the past: clients move it forward by whole
+     * billing periods to find the next renewal, so it doesn't need updating every cycle.
+     */
     private LocalDate renewalDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private BillingCycle billingCycle = BillingCycle.MONTHLY;
+
+    // The database default lets ddl-auto add this column to a table that already has rows.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    @ColumnDefault("'ACTIVE'")
+    private SubscriptionStatus status = SubscriptionStatus.ACTIVE;
 
     protected Subscription() {
         // for JPA
@@ -53,6 +63,7 @@ public class Subscription {
         this.renewalDate = request.renewalDate();
         this.billingCycle =
                 request.billingCycle() == null ? BillingCycle.MONTHLY : request.billingCycle();
+        this.status = request.status() == null ? SubscriptionStatus.ACTIVE : request.status();
     }
 
     public Long getId() {
@@ -77,5 +88,9 @@ public class Subscription {
 
     public BillingCycle getBillingCycle() {
         return billingCycle;
+    }
+
+    public SubscriptionStatus getStatus() {
+        return status;
     }
 }

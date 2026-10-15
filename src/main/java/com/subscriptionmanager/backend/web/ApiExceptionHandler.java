@@ -54,7 +54,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 ProblemDetail.forStatusAndDetail(
                         status,
                         "The request body is not valid JSON or has a value of the wrong type"
-                                + " (dates are YYYY-MM-DD, billingCycle is MONTHLY or YEARLY).");
+                                + " (dates are YYYY-MM-DD, billingCycle is MONTHLY or YEARLY,"
+                                + " status is ACTIVE, PAUSED or CANCELLED).");
         problem.setTitle("Malformed request");
         return handleExceptionInternal(ex, problem, headers, status, request);
     }

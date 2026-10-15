@@ -11,8 +11,8 @@ import java.time.LocalDate;
 /**
  * Body of POST and PUT. Kept separate from the entity so clients can't set the id.
  *
- * <p>{@code type}, {@code renewalDate} and {@code billingCycle} are optional; billing defaults to
- * MONTHLY.
+ * <p>{@code type}, {@code renewalDate}, {@code billingCycle} and {@code status} are optional;
+ * billing defaults to MONTHLY and status to ACTIVE.
  */
 public record SubscriptionRequest(
         @NotBlank(message = "Name is required") @Size(max = 100, message = "Name is too long")
@@ -23,4 +23,5 @@ public record SubscriptionRequest(
                 @Digits(integer = 8, fraction = 2, message = "Price must have at most 2 decimals")
                 BigDecimal price,
         LocalDate renewalDate,
-        BillingCycle billingCycle) {}
+        BillingCycle billingCycle,
+        SubscriptionStatus status) {}
