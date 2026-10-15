@@ -11,3 +11,6 @@ export const createSubscription = (subscription) =>
   client.post("/subscriptions", subscription).then((res) => res.data);
 
 export const deleteSubscription = (id) => client.delete(`/subscriptions/${id}`);
+
+export const updateSubscription = (id, subscription) =>
+  client.put(`/subscriptions/${id}`, subscription).then((res) => res.data);

@@ -13,7 +13,7 @@ import {
   groupSpendByType,
   matchesSearch,
   sortSubscriptions,
-  sumPrices,
+  sumMonthlyCosts,
   typeKey,
 } from "./utils";
 
@@ -21,7 +21,7 @@ import {
 const SpendChart = lazy(() => import("./components/SpendChart"));
 
 export default function App() {
-  const { subs, loading, error, refresh, add, remove } = useSubscriptions();
+  const { subs, loading, error, refresh, add, update, remove } = useSubscriptions();
   const reminders = useRenewalReminders(subs, !loading);
   const [filter, setFilter] = useState(ALL_TYPES);
   const [search, setSearch] = useState("");
@@ -41,6 +41,9 @@ export default function App() {
     ),
     sortBy,
   );
+  const typeSuggestions = typeGroups.filter((t) => t.key).map((t) => t.name);
+  const monthlyTotal = sumMonthlyCosts(subs);
+
   const isFiltered = activeFilter !== ALL_TYPES || search.trim() !== "";
 
   const clearFilters = () => {
@@ -103,7 +106,13 @@ export default function App() {
         ) : (
           <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5">
             {visibleSubs.map((s) => (
-              <SubscriptionCard key={s.id} subscription={s} onDelete={remove} />
+              <SubscriptionCard
+                key={s.id}
+                subscription={s}
+                onUpdate={update}
+                onDelete={remove}
+                typeSuggestions={typeSuggestions}
+              />
             ))}
           </div>
         )}
@@ -117,8 +126,9 @@ export default function App() {
         <span aria-hidden="true">🚀 </span>Subscription Manager
       </h1>
 
-      <p className="mt-3 text-center text-xl font-semibold">
-        Total: {formatPrice(sumPrices(subs))}
+      <p className="mt-3 text-center text-xl font-semibold">{formatPrice(monthlyTotal)} / month</p>
+      <p className="text-center text-sm text-slate-300">
+        {formatPrice(monthlyTotal * 12)} / year · yearly plans counted as a twelfth per month
       </p>
 
       <div className="mt-5">
@@ -128,10 +138,7 @@ export default function App() {
       {!loading && subs.length > 0 && <UpcomingRenewals subs={subs} reminders={reminders} />}
 
       <div className="mt-6">
-        <SubscriptionForm
-          onAdd={add}
-          typeSuggestions={typeGroups.filter((t) => t.key).map((t) => t.name)}
-        />
+        <SubscriptionForm onSubmit={add} typeSuggestions={typeSuggestions} />
       </div>
 
       {content}

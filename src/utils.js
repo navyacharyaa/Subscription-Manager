@@ -16,14 +16,15 @@ export const typeKey = (type) => (type || "").trim().toLowerCase();
 
 const typeLabel = (type) => (type || "").trim() || UNCATEGORIZED;
 
-// Spend and count per type, using the first spelling seen as the label, sorted by spend (highest first).
+// Monthly spend and count per type, using the first spelling seen as the label, sorted by spend
+// (highest first). Yearly plans count as a twelfth of their price.
 export const groupSpendByType = (subs) => {
   const groups = new Map();
   for (const s of subs) {
     const key = typeKey(s.type);
     if (!groups.has(key)) groups.set(key, { key, name: typeLabel(s.type), value: 0, count: 0 });
     const group = groups.get(key);
-    group.value += Number(s.price) || 0;
+    group.value += monthlyCost(s);
     group.count += 1;
   }
   return [...groups.values()].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
@@ -90,15 +91,13 @@ export const matchesSearch = (sub, query) => {
 
 export const SORT_OPTIONS = [
   { value: "renewal", label: "Next renewal" },
-  { value: "price-desc", label: "Price: high to low" },
-  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Monthly cost: high to low" },
+  { value: "price-asc", label: "Monthly cost: low to high" },
   { value: "name", label: "Name (A–Z)" },
 ];
 
 const compareNames = (a, b) =>
   (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
-
-const priceOf = (sub) => Number(sub.price) || 0;
 
 // Returns a new array; ties are broken by name so the order is stable and predictable.
 export const sortSubscriptions = (subs, sortBy, today = new Date()) => {
@@ -112,9 +111,52 @@ export const sortSubscriptions = (subs, sortBy, today = new Date()) => {
   };
   const comparators = {
     renewal: (a, b) => byRenewal(a, b) || compareNames(a, b),
-    "price-desc": (a, b) => priceOf(b) - priceOf(a) || compareNames(a, b),
-    "price-asc": (a, b) => priceOf(a) - priceOf(b) || compareNames(a, b),
+    "price-desc": (a, b) => monthlyCost(b) - monthlyCost(a) || compareNames(a, b),
+    "price-asc": (a, b) => monthlyCost(a) - monthlyCost(b) || compareNames(a, b),
     name: compareNames,
   };
   return [...subs].sort(comparators[sortBy] ?? comparators.renewal);
 };
+
+export const BILLING_CYCLES = [
+  { value: "MONTHLY", label: "Monthly", period: "month" },
+  { value: "YEARLY", label: "Yearly", period: "year" },
+];
+
+// Subscriptions saved before billing cycles existed have none; they're monthly.
+export const billingCycleOf = (sub) => (sub.billingCycle === "YEARLY" ? "YEARLY" : "MONTHLY");
+
+export const billingPeriodOf = (sub) =>
+  BILLING_CYCLES.find((c) => c.value === billingCycleOf(sub)).period;
+
+// What a subscription costs per month, so monthly and yearly plans can be added up and compared.
+export const monthlyCost = (sub) =>
+  billingCycleOf(sub) === "YEARLY" ? (Number(sub.price) || 0) / 12 : Number(sub.price) || 0;
+
+export const sumMonthlyCosts = (subs) => subs.reduce((sum, s) => sum + monthlyCost(s), 0);
+
+export const EMPTY_FORM = {
+  name: "",
+  type: "",
+  price: "",
+  renewalDate: "",
+  billingCycle: "MONTHLY",
+};
+
+// Form fields are strings; turns a subscription from the API into form values for editing.
+export const toFormValues = (sub) => ({
+  name: sub.name ?? "",
+  type: sub.type ?? "",
+  price: sub.price == null ? "" : String(Number(sub.price)),
+  renewalDate: sub.renewalDate ?? "",
+  billingCycle: billingCycleOf(sub),
+});
+
+// Turns validated form values into the request body the API expects.
+export const toPayload = (form) => ({
+  name: form.name.trim(),
+  type: form.type.trim(),
+  price: Number(form.price),
+  renewalDate: form.renewalDate || null,
+  billingCycle: form.billingCycle,
+});

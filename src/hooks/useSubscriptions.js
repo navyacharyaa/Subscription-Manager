@@ -1,8 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createSubscription, deleteSubscription, getSubscriptions } from "../api";
+import {
+  createSubscription,
+  deleteSubscription,
+  getSubscriptions,
+  updateSubscription,
+} from "../api";
 
-// Loads the subscription list and exposes add/remove actions that refresh it.
-// Actions resolve to true on success and false on failure (the message is in `error`).
+// The backend answers invalid input with 400 and an `errors` map of field name to message.
+const fieldErrorsFrom = (err) => {
+  const errors = err?.response?.status === 400 ? err.response.data?.errors : null;
+  return errors && Object.keys(errors).length > 0 ? errors : null;
+};
+
+// Loads the subscription list and exposes add/update/remove actions that refresh it.
+// Actions resolve to { ok: true } on success, or { ok: false, fieldErrors } on failure. When the
+// server rejected specific fields, `fieldErrors` holds its messages for the form to show;
+// otherwise the failure message goes to `error`.
 export function useSubscriptions() {
   const [subs, setSubs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -39,19 +52,26 @@ export function useSubscriptions() {
       await action();
     } catch (err) {
       console.error(err);
-      setError(failureMessage);
-      return false;
+      const fieldErrors = fieldErrorsFrom(err);
+      setError(fieldErrors ? null : failureMessage);
+      return { ok: false, fieldErrors };
     }
     setError(null);
     await refresh();
-    return true;
+    return { ok: true };
   };
 
   const add = (subscription) =>
     run(() => createSubscription(subscription), "Couldn't add the subscription. Please try again.");
 
+  const update = (id, subscription) =>
+    run(
+      () => updateSubscription(id, subscription),
+      "Couldn't save your changes. Please try again.",
+    );
+
   const remove = (id) =>
     run(() => deleteSubscription(id), "Couldn't delete the subscription. Please try again.");
 
-  return { subs, loading, error, refresh, add, remove };
+  return { subs, loading, error, refresh, add, update, remove };
 }

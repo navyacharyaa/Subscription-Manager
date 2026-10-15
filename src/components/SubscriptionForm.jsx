@@ -1,17 +1,29 @@
 import { useState } from "react";
-import { validateSubscription } from "../utils";
-
-const EMPTY_FORM = { name: "", type: "", price: "", renewalDate: "" };
+import { BILLING_CYCLES, EMPTY_FORM, toPayload, validateSubscription } from "../utils";
 
 const labelClass = "mt-3 block text-sm font-medium";
 const inputClass =
   "mt-1 w-full rounded border border-slate-600 bg-white p-2.5 text-slate-900 aria-invalid:border-2 aria-invalid:border-red-400";
 
-// `onAdd` resolves to true when the subscription was saved; the form is only cleared then.
-export default function SubscriptionForm({ onAdd, typeSuggestions }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+// Used both for adding (at the top of the page) and for editing (inside a card).
+// `onSubmit` resolves to { ok, fieldErrors }: the form clears on success when adding, and shows
+// any field errors the server returned. `idPrefix` keeps element ids unique when two forms exist.
+export default function SubscriptionForm({
+  onSubmit,
+  typeSuggestions,
+  initialValues = EMPTY_FORM,
+  idPrefix = "sub",
+  submitLabel = "Add",
+  submittingLabel = "Adding…",
+  onCancel,
+  autoFocus = false,
+  className = "mx-auto max-w-md",
+}) {
+  const [form, setForm] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  const id = (field) => `${idPrefix}-${field}`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,18 +32,17 @@ export default function SubscriptionForm({ onAdd, typeSuggestions }) {
     if (Object.keys(validationErrors).length > 0) return;
 
     setSubmitting(true);
-    const saved = await onAdd({
-      name: form.name.trim(),
-      type: form.type.trim(),
-      price: Number(form.price),
-      renewalDate: form.renewalDate || null,
-    });
+    const result = await onSubmit(toPayload(form));
     setSubmitting(false);
-    if (saved) setForm(EMPTY_FORM);
+    if (result.ok) {
+      if (!onCancel) setForm(EMPTY_FORM); // adding: ready for the next one
+    } else if (result.fieldErrors) {
+      setErrors(result.fieldErrors);
+    }
   };
 
   const fieldProps = (field) => ({
-    id: `sub-${field}`,
+    id: id(field),
     value: form[field],
     onChange: (e) => {
       setForm({ ...form, [field]: e.target.value });
@@ -39,67 +50,101 @@ export default function SubscriptionForm({ onAdd, typeSuggestions }) {
     },
     className: inputClass,
     "aria-invalid": Boolean(errors[field]),
-    "aria-describedby": errors[field] ? `sub-${field}-error` : undefined,
+    "aria-describedby": errors[field] ? id(`${field}-error`) : undefined,
   });
 
   const fieldError = (field) =>
     errors[field] && (
-      <p id={`sub-${field}-error`} className="mt-1 text-sm text-red-300">
+      <p id={id(`${field}-error`)} className="mt-1 text-sm text-red-300">
         {errors[field]}
       </p>
     );
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mx-auto max-w-md">
-      <label htmlFor="sub-name" className={labelClass}>
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => onCancel && e.key === "Escape" && !submitting && onCancel()}
+      noValidate
+      className={className}
+    >
+      <label htmlFor={id("name")} className={labelClass}>
         Name
       </label>
-      <input {...fieldProps("name")} required autoComplete="off" />
+      <input {...fieldProps("name")} required autoComplete="off" autoFocus={autoFocus} />
       {fieldError("name")}
 
-      <label htmlFor="sub-type" className={labelClass}>
+      <label htmlFor={id("type")} className={labelClass}>
         Type
       </label>
       <input
         {...fieldProps("type")}
         required
-        list="sub-type-options"
+        list={id("type-options")}
         autoComplete="off"
         placeholder="e.g. OTT, Music, Gaming"
       />
-      <datalist id="sub-type-options">
+      <datalist id={id("type-options")}>
         {typeSuggestions.map((name) => (
           <option key={name} value={name} />
         ))}
       </datalist>
       {fieldError("type")}
 
-      <label htmlFor="sub-price" className={labelClass}>
-        Price (₹)
-      </label>
-      <input
-        {...fieldProps("price")}
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step="0.01"
-        required
-      />
+      <div className="flex gap-3">
+        <div className="flex-1">
+          <label htmlFor={id("price")} className={labelClass}>
+            Price (₹)
+          </label>
+          <input
+            {...fieldProps("price")}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor={id("billingCycle")} className={labelClass}>
+            Billed
+          </label>
+          <select {...fieldProps("billingCycle")}>
+            {BILLING_CYCLES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       {fieldError("price")}
+      {fieldError("billingCycle")}
 
-      <label htmlFor="sub-renewalDate" className={labelClass}>
+      <label htmlFor={id("renewalDate")} className={labelClass}>
         Renewal date
       </label>
       <input {...fieldProps("renewalDate")} type="date" />
       {fieldError("renewalDate")}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="mt-4 w-full cursor-pointer rounded bg-sky-400 p-2.5 font-semibold text-slate-900 hover:bg-sky-300 disabled:cursor-wait disabled:opacity-70"
-      >
-        {submitting ? "Adding…" : "Add"}
-      </button>
+      <div className="mt-4 flex gap-2">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="flex-1 cursor-pointer rounded bg-sky-400 p-2.5 font-semibold text-slate-900 hover:bg-sky-300 disabled:cursor-wait disabled:opacity-70"
+        >
+          {submitting ? submittingLabel : submitLabel}
+        </button>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={submitting}
+            className="cursor-pointer rounded bg-slate-200 px-4 py-2.5 font-semibold text-slate-900 hover:bg-white disabled:cursor-wait"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

@@ -5,8 +5,11 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 
 ## Features
 
-- Add subscriptions with a name, type, price (₹) and optional renewal date, with validation
-- Total spend and a pie chart of spend per type
+- Add subscriptions with a name, type, price (₹), billing cycle (monthly or yearly) and an
+  optional renewal date, with validation. Errors the server returns show next to the field.
+- Edit a subscription in place: its card turns into a pre-filled form. Escape cancels.
+- Total spend per month and per year, and a pie chart of monthly spend per type. Yearly plans
+  count as a twelfth of their price per month, so plans with different cycles add up correctly.
 - An "Upcoming renewals" panel listing everything due in the next 7 days, overdue renewals
   included, with the total amount due
 - Optional browser reminders, 3 days before a renewal. Each one is shown once. They only fire

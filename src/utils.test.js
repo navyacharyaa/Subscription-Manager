@@ -1,13 +1,19 @@
 import {
+  billingCycleOf,
+  billingPeriodOf,
   daysUntil,
   describeRenewal,
   formatPrice,
   groupSpendByType,
   isUrgent,
   matchesSearch,
+  monthlyCost,
   parseLocalDate,
   sortSubscriptions,
+  sumMonthlyCosts,
   sumPrices,
+  toFormValues,
+  toPayload,
   upcomingRenewals,
   validateSubscription,
 } from "./utils";
@@ -193,5 +199,85 @@ describe("sortSubscriptions", () => {
     const copy = [...subs];
     expect(names("bogus")).toEqual(names("renewal"));
     expect(subs).toEqual(copy);
+  });
+});
+
+describe("billing cycles", () => {
+  test("treats a missing or unknown billing cycle as monthly", () => {
+    expect(billingCycleOf({})).toBe("MONTHLY");
+    expect(billingCycleOf({ billingCycle: "WEEKLY" })).toBe("MONTHLY");
+    expect(billingCycleOf({ billingCycle: "YEARLY" })).toBe("YEARLY");
+    expect(billingPeriodOf({ billingCycle: "YEARLY" })).toBe("year");
+    expect(billingPeriodOf({})).toBe("month");
+  });
+
+  test("monthlyCost divides yearly plans by 12", () => {
+    expect(monthlyCost({ price: 649 })).toBe(649);
+    expect(monthlyCost({ price: 1200, billingCycle: "YEARLY" })).toBe(100);
+    expect(monthlyCost({ price: "999", billingCycle: "YEARLY" })).toBeCloseTo(83.25);
+    expect(monthlyCost({ price: null })).toBe(0);
+  });
+
+  test("sumMonthlyCosts adds monthly equivalents", () => {
+    const subs = [{ price: 649 }, { price: 1200, billingCycle: "YEARLY" }];
+    expect(sumMonthlyCosts(subs)).toBe(749);
+  });
+
+  test("groupSpendByType and price sorting use the monthly equivalent", () => {
+    const subs = [
+      { id: 1, name: "Prime", type: "OTT", price: 1499, billingCycle: "YEARLY" }, // ≈124.92/mo
+      { id: 2, name: "Netflix", type: "OTT", price: 649 },
+      { id: 3, name: "Spotify", type: "Music", price: 119 },
+      { id: 4, name: "Game Pass", type: "Gaming", price: 1200, billingCycle: "YEARLY" }, // 100/mo
+    ];
+    const [ott, music, gaming] = groupSpendByType(subs);
+    expect(ott.value).toBeCloseTo(773.92);
+    expect([music.name, gaming.name]).toEqual(["Music", "Gaming"]);
+    expect(sortSubscriptions(subs, "price-desc").map((s) => s.name)).toEqual([
+      "Netflix",
+      "Prime",
+      "Spotify",
+      "Game Pass",
+    ]);
+  });
+});
+
+describe("toFormValues / toPayload", () => {
+  test("turn an API subscription into string form values", () => {
+    expect(
+      toFormValues({
+        id: 7,
+        name: "Netflix",
+        type: "OTT",
+        price: 649.0,
+        renewalDate: null,
+        billingCycle: "YEARLY",
+      }),
+    ).toEqual({
+      name: "Netflix",
+      type: "OTT",
+      price: "649",
+      renewalDate: "",
+      billingCycle: "YEARLY",
+    });
+    expect(toFormValues({ name: "Old", price: 10 }).billingCycle).toBe("MONTHLY");
+  });
+
+  test("turn form values into the request body", () => {
+    expect(
+      toPayload({
+        name: "  Netflix ",
+        type: " OTT",
+        price: "649.50",
+        renewalDate: "",
+        billingCycle: "MONTHLY",
+      }),
+    ).toEqual({
+      name: "Netflix",
+      type: "OTT",
+      price: 649.5,
+      renewalDate: null,
+      billingCycle: "MONTHLY",
+    });
   });
 });

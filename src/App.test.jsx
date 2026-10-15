@@ -24,7 +24,7 @@ test("shows a loading state, then the subscriptions and total", async () => {
   expect(screen.getByText(/loading subscriptions/i)).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Netflix" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Spotify" })).toBeInTheDocument();
-  expect(screen.getByText("Total: ₹318.50")).toBeInTheDocument();
+  expect(screen.getByText("₹318.50 / month")).toBeInTheDocument();
   expect(screen.getByText("No renewal date")).toBeInTheDocument();
   expect(screen.queryByText(/loading subscriptions/i)).not.toBeInTheDocument();
 });
@@ -79,6 +79,7 @@ test("adds a subscription with a numeric price, clears the form and refetches", 
     type: "OTT",
     price: 199,
     renewalDate: null,
+    billingCycle: "MONTHLY",
   });
   expect(screen.getByLabelText("Name")).toHaveValue("");
   expect(getSubscriptions).toHaveBeenCalledTimes(2);
