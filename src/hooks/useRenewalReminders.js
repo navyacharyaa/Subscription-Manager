@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { URGENT_DAYS, describeRenewal, formatPrice, upcomingRenewals } from "../utils";
+import {
+  URGENT_DAYS,
+  describeRenewal,
+  formatPrice,
+  nextRenewalDate,
+  upcomingRenewals,
+} from "../utils";
 
 const isSupported = () => typeof window !== "undefined" && "Notification" in window;
 const STORAGE_PREFIX = "renewal-reminder:";
@@ -22,8 +28,8 @@ const markNotified = (key) => {
   }
 };
 
-// Shows a browser notification for each renewal within URGENT_DAYS (or overdue), once per
-// subscription and renewal date. Only works while the page is open; there's no push backend.
+// Shows a browser notification for each renewal within URGENT_DAYS, once per subscription and
+// renewal (so again every billing period). Only works while the page is open; there's no push backend.
 export function useRenewalReminders(subs, ready) {
   const [permission, setPermission] = useState(() =>
     isSupported() ? Notification.permission : "unsupported",
@@ -32,7 +38,8 @@ export function useRenewalReminders(subs, ready) {
   useEffect(() => {
     if (!ready || permission !== "granted") return;
     for (const { sub, days } of upcomingRenewals(subs, URGENT_DAYS)) {
-      const key = `${STORAGE_PREFIX}${sub.id}:${sub.renewalDate}`;
+      // Keyed by the upcoming date, so each billing period gets its own reminder.
+      const key = `${STORAGE_PREFIX}${sub.id}:${nextRenewalDate(sub)}`;
       if (alreadyNotified(key)) continue;
       try {
         new Notification(`${sub.name}: ${describeRenewal(days)}`, {

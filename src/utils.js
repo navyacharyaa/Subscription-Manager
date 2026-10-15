@@ -48,6 +48,45 @@ export const daysUntil = (value, today = new Date()) => {
   return Math.round((date - start) / MS_PER_DAY);
 };
 
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+const toIsoDate = (date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-");
+
+// Adds whole months, clamping to the end of shorter months (Jan 31 + 1 month = Feb 28/29).
+const addMonths = (date, months) => {
+  const year = date.getFullYear();
+  const month = date.getMonth() + months; // Date normalises month overflow into later years
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return new Date(year, month, Math.min(date.getDate(), lastDay));
+};
+
+// The next renewal on or after `today`, as "YYYY-MM-DD" (null without a date). Subscriptions
+// renew automatically, so a stored date in the past is moved forward by whole billing periods.
+// Each step is counted from the stored date rather than the previous step, so a plan billed on
+// the 31st renews on Feb 28 and then Mar 31 again instead of drifting to the 28th.
+export const nextRenewalDate = (sub, today = new Date()) => {
+  const anchor = parseLocalDate(sub.renewalDate);
+  if (!anchor) return null;
+  const start = startOfDay(today);
+  if (anchor >= start) return toIsoDate(anchor);
+
+  const step = billingCycleOf(sub) === "YEARLY" ? 12 : 1;
+  const monthsBehind =
+    (start.getFullYear() - anchor.getFullYear()) * 12 + (start.getMonth() - anchor.getMonth());
+  // Start near the answer, then settle on the smallest number of periods that reaches today.
+  let periods = Math.max(1, Math.floor(monthsBehind / step));
+  while (periods > 1 && addMonths(anchor, (periods - 1) * step) >= start) periods--;
+  while (addMonths(anchor, periods * step) < start) periods++;
+  return toIsoDate(addMonths(anchor, periods * step));
+};
+
+// Days until the next renewal (see nextRenewalDate); null when there's no date.
+export const daysUntilRenewal = (sub, today = new Date()) =>
+  daysUntil(nextRenewalDate(sub, today), today);
+
 export const describeRenewal = (days) => {
   if (days === null) return "No renewal date";
   if (days < 0) return `Overdue by ${-days} day${days === -1 ? "" : "s"}`;
@@ -75,10 +114,10 @@ export const UPCOMING_DAYS = 7;
 
 export const isUrgent = (days) => days !== null && days <= URGENT_DAYS;
 
-// Subscriptions renewing within `withinDays`, overdue ones included, soonest first.
+// Subscriptions whose next renewal is within `withinDays`, soonest first.
 export const upcomingRenewals = (subs, withinDays, today = new Date()) =>
   subs
-    .map((sub) => ({ sub, days: daysUntil(sub.renewalDate, today) }))
+    .map((sub) => ({ sub, days: daysUntilRenewal(sub, today) }))
     .filter(({ days }) => days !== null && days <= withinDays)
     .sort((a, b) => a.days - b.days || compareNames(a.sub, b.sub));
 
@@ -102,8 +141,8 @@ const compareNames = (a, b) =>
 // Returns a new array; ties are broken by name so the order is stable and predictable.
 export const sortSubscriptions = (subs, sortBy, today = new Date()) => {
   const byRenewal = (a, b) => {
-    const da = daysUntil(a.renewalDate, today);
-    const db = daysUntil(b.renewalDate, today);
+    const da = daysUntilRenewal(a, today);
+    const db = daysUntilRenewal(b, today);
     if (da === db) return 0;
     if (da === null) return 1; // no date: last
     if (db === null) return -1;
@@ -148,7 +187,7 @@ export const toFormValues = (sub) => ({
   name: sub.name ?? "",
   type: sub.type ?? "",
   price: sub.price == null ? "" : String(Number(sub.price)),
-  renewalDate: sub.renewalDate ?? "",
+  renewalDate: nextRenewalDate(sub) ?? "", // the upcoming date, not a passed one
   billingCycle: billingCycleOf(sub),
 });
 

@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe("upcoming renewals panel", () => {
-  test("lists overdue and next-7-day renewals, soonest first, with the amount due", async () => {
+  test("lists next-7-day renewals, soonest first, with the amount due", async () => {
     await renderApp();
     const panel = screen.getByRole("region", { name: "Upcoming renewals" });
 
@@ -52,11 +52,18 @@ describe("upcoming renewals panel", () => {
       .getAllByRole("listitem")
       .map((li) => li.textContent);
     expect(rows).toEqual([
-      "Hotstar · Overdue by 3 days₹299.00",
       "Netflix · Renews in 2 days₹649.00",
       "Game Pass · Renews in 6 days₹499.00",
     ]);
-    expect(within(panel).getByText("₹1,447.00 due")).toBeInTheDocument();
+    expect(within(panel).getByText("₹1,148.00 due")).toBeInTheDocument();
+  });
+
+  test("moves passed renewal dates forward instead of showing them as overdue", async () => {
+    await renderApp();
+    // Hotstar's stored date was 3 days ago; as a monthly plan it next renews about a month later.
+    const hotstar = screen.getByRole("heading", { name: "Hotstar" }).parentElement;
+    expect(within(hotstar).getByText(/^Renews in \d+ days$/)).toBeInTheDocument();
+    expect(screen.queryByText(/overdue/i)).not.toBeInTheDocument();
   });
 
   test("says when nothing is coming up", async () => {
@@ -89,7 +96,8 @@ describe("upcoming renewals panel", () => {
 describe("search and sort", () => {
   test("sorts by next renewal by default, with undated subscriptions last", async () => {
     await renderApp();
-    expect(cardNames()).toEqual(["Hotstar", "Netflix", "Game Pass", "Spotify", "iCloud"]);
+    // Hotstar's passed date moves to next month, so it sorts after Spotify (12 days).
+    expect(cardNames()).toEqual(["Netflix", "Game Pass", "Spotify", "Hotstar", "iCloud"]);
   });
 
   test("sorts by price and by name", async () => {
@@ -116,7 +124,7 @@ describe("search and sort", () => {
 
     userEvent.clear(search);
     userEvent.type(search, "ott");
-    expect(cardNames()).toEqual(["Hotstar", "Netflix"]);
+    expect(cardNames()).toEqual(["Netflix", "Hotstar"]);
   });
 
   test("combines search with the type filter", async () => {

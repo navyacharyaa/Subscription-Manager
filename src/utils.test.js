@@ -2,12 +2,14 @@ import {
   billingCycleOf,
   billingPeriodOf,
   daysUntil,
+  daysUntilRenewal,
   describeRenewal,
   formatPrice,
   groupSpendByType,
   isUrgent,
   matchesSearch,
   monthlyCost,
+  nextRenewalDate,
   parseLocalDate,
   sortSubscriptions,
   sumMonthlyCosts,
@@ -130,24 +132,25 @@ describe("upcomingRenewals", () => {
   const subs = [
     { id: 1, name: "Later", renewalDate: "2026-10-20" },
     { id: 2, name: "Week", renewalDate: "2026-10-14" },
-    { id: 3, name: "Overdue", renewalDate: "2026-10-05" },
+    { id: 3, name: "Passed", renewalDate: "2026-10-05" }, // monthly → Nov 5, outside the window
+    { id: 6, name: "Rolled", renewalDate: "2026-09-10" }, // monthly → Oct 10, inside it
     { id: 4, name: "Today", renewalDate: "2026-10-07" },
     { id: 5, name: "No date", renewalDate: null },
   ];
 
-  test("returns overdue and upcoming renewals within the window, soonest first", () => {
+  test("returns next renewals within the window, soonest first, with passed dates moved forward", () => {
     const result = upcomingRenewals(subs, 7, today);
     expect(result.map(({ sub, days }) => [sub.name, days])).toEqual([
-      ["Overdue", -2],
       ["Today", 0],
+      ["Rolled", 3],
       ["Week", 7],
     ]);
   });
 
   test("respects a smaller window", () => {
     expect(upcomingRenewals(subs, 3, today).map(({ sub }) => sub.name)).toEqual([
-      "Overdue",
       "Today",
+      "Rolled",
     ]);
   });
 });
@@ -182,8 +185,9 @@ describe("sortSubscriptions", () => {
   ];
   const names = (sortBy) => sortSubscriptions(subs, sortBy, today).map((s) => s.name);
 
-  test("next renewal: overdue first, no date last, ties by name", () => {
-    expect(names("renewal")).toEqual(["Hotstar", "Netflix", "spotify", "Apple Music", "iCloud"]);
+  test("next renewal: soonest first (passed dates move forward), no date last, ties by name", () => {
+    // Hotstar's Oct 4 has passed, so it next renews Nov 4: after Netflix (Oct 9) and Spotify (Oct 19).
+    expect(names("renewal")).toEqual(["Netflix", "spotify", "Hotstar", "Apple Music", "iCloud"]);
   });
 
   test("price high to low and low to high, ties by name", () => {
@@ -279,5 +283,59 @@ describe("toFormValues / toPayload", () => {
       renewalDate: null,
       billingCycle: "MONTHLY",
     });
+  });
+});
+
+describe("nextRenewalDate", () => {
+  const at = (y, m, d) => new Date(y, m - 1, d, 21, 30); // late evening, to catch day-boundary bugs
+  const next = (renewalDate, today, billingCycle) =>
+    nextRenewalDate({ renewalDate, billingCycle }, today);
+
+  test("leaves today and future dates alone", () => {
+    expect(next("2026-10-15", at(2026, 10, 15))).toBe("2026-10-15");
+    expect(next("2026-12-01", at(2026, 10, 15))).toBe("2026-12-01");
+  });
+
+  test("returns null without a valid date", () => {
+    expect(next(null, at(2026, 10, 15))).toBeNull();
+    expect(next("", at(2026, 10, 15))).toBeNull();
+    expect(next("2026-02-30", at(2026, 10, 15))).toBeNull();
+  });
+
+  test("moves a passed monthly date forward to the next month", () => {
+    expect(next("2026-10-14", at(2026, 10, 15))).toBe("2026-11-14");
+    expect(next("2026-09-20", at(2026, 10, 15))).toBe("2026-10-20");
+    expect(next("2026-09-15", at(2026, 10, 15))).toBe("2026-10-15"); // lands on today
+  });
+
+  test("handles dates many periods in the past and across years", () => {
+    expect(next("2023-03-05", at(2026, 10, 15))).toBe("2026-11-05");
+    expect(next("2025-12-20", at(2026, 1, 10))).toBe("2026-01-20");
+  });
+
+  test("clamps to the end of shorter months without drifting", () => {
+    // Jan 31 → Feb 28 (2026 is not a leap year), then back to the 31st.
+    expect(next("2026-01-31", at(2026, 2, 1))).toBe("2026-02-28");
+    expect(next("2026-01-31", at(2026, 3, 1))).toBe("2026-03-31");
+    expect(next("2026-01-31", at(2026, 4, 5))).toBe("2026-04-30");
+    expect(next("2024-01-31", at(2024, 2, 10))).toBe("2024-02-29"); // leap year
+  });
+
+  test("moves yearly plans forward by whole years", () => {
+    expect(next("2025-03-10", at(2026, 10, 15), "YEARLY")).toBe("2027-03-10");
+    expect(next("2025-11-01", at(2026, 10, 15), "YEARLY")).toBe("2026-11-01");
+    expect(next("2020-10-15", at(2026, 10, 15), "YEARLY")).toBe("2026-10-15");
+  });
+
+  test("renews Feb 29 yearly plans on Feb 28 in non-leap years, Feb 29 in leap years", () => {
+    expect(next("2024-02-29", at(2025, 1, 1), "YEARLY")).toBe("2025-02-28");
+    expect(next("2024-02-29", at(2027, 6, 1), "YEARLY")).toBe("2028-02-29");
+  });
+
+  test("daysUntilRenewal never goes negative for dated subscriptions", () => {
+    const today = at(2026, 10, 15);
+    expect(daysUntilRenewal({ renewalDate: "2026-10-12" }, today)).toBe(28); // → Nov 12
+    expect(daysUntilRenewal({ renewalDate: "2026-10-15" }, today)).toBe(0);
+    expect(daysUntilRenewal({ renewalDate: null }, today)).toBeNull();
   });
 });

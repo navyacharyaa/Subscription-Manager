@@ -3,6 +3,7 @@ import {
   UNCATEGORIZED,
   billingPeriodOf,
   daysUntil,
+  nextRenewalDate,
   describeRenewal,
   formatPrice,
   isUrgent,
@@ -50,7 +51,8 @@ export default function SubscriptionCard({ subscription: s, onUpdate, onDelete, 
     else backToView(deleteButtonRef);
   };
 
-  const days = daysUntil(s.renewalDate);
+  const nextRenewal = nextRenewalDate(s);
+  const days = daysUntil(nextRenewal);
   const urgent = isUrgent(days);
   const period = billingPeriodOf(s);
 
@@ -84,10 +86,10 @@ export default function SubscriptionCard({ subscription: s, onUpdate, onDelete, 
           <span className="text-sm text-slate-300"> ({formatPrice(monthlyCost(s))} / month)</span>
         )}
       </p>
-      {s.renewalDate && (
+      {nextRenewal && (
         <p className="mt-1">
           <span aria-hidden="true">📅 </span>
-          {s.renewalDate}
+          {nextRenewal}
         </p>
       )}
 
