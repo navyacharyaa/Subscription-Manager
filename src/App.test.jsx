@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { getSubscriptions, createSubscription, deleteSubscription } from "./api";
-import { actionsButton, chooseAction } from "./test/listActions";
+import { actionsButton, chooseAction, openAddDialog } from "./test/listActions";
 
 vi.mock("./api");
 
@@ -54,25 +54,28 @@ test("blocks submission and shows field errors for an invalid form", async () =>
   render(<App />);
   await screen.findByText(/no subscriptions yet/i);
 
-  userEvent.click(screen.getByRole("button", { name: "Add" }));
+  const dialog = openAddDialog();
+  userEvent.click(dialog.getByRole("button", { name: "Add" }));
 
-  expect(screen.getByText("Name is required")).toBeInTheDocument();
-  expect(screen.getByText("Type is required")).toBeInTheDocument();
-  expect(screen.getByText("Enter a price")).toBeInTheDocument();
-  expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+  expect(dialog.getByText("Name is required")).toBeInTheDocument();
+  expect(dialog.getByText("Type is required")).toBeInTheDocument();
+  expect(dialog.getByText("Enter a price")).toBeInTheDocument();
+  expect(dialog.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
   expect(createSubscription).not.toHaveBeenCalled();
 });
 
-test("adds a subscription with a numeric price, clears the form and refetches", async () => {
+test("adds a subscription with a numeric price, closes the dialog and refetches", async () => {
   getSubscriptions.mockResolvedValueOnce([]).mockResolvedValueOnce([NETFLIX]);
   createSubscription.mockResolvedValue(NETFLIX);
   render(<App />);
   await screen.findByText(/no subscriptions yet/i);
 
-  userEvent.type(screen.getByLabelText("Name"), "  Netflix ");
-  userEvent.type(screen.getByLabelText("Type"), "OTT");
-  userEvent.type(screen.getByLabelText("Price (₹)"), "199");
-  userEvent.click(screen.getByRole("button", { name: "Add" }));
+  const dialog = openAddDialog();
+  expect(dialog.getByLabelText("Name")).toHaveFocus();
+  userEvent.type(dialog.getByLabelText("Name"), "  Netflix ");
+  userEvent.type(dialog.getByLabelText("Type"), "OTT");
+  userEvent.type(dialog.getByLabelText("Price (₹)"), "199");
+  userEvent.click(dialog.getByRole("button", { name: "Add" }));
 
   expect(await screen.findByRole("heading", { name: "Netflix" })).toBeInTheDocument();
   expect(createSubscription).toHaveBeenCalledWith({
@@ -83,24 +86,30 @@ test("adds a subscription with a numeric price, clears the form and refetches", 
     billingCycle: "MONTHLY",
     status: "ACTIVE",
   });
-  expect(screen.getByLabelText("Name")).toHaveValue("");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Notifications" })).toHaveTextContent("Netflix added");
   expect(getSubscriptions).toHaveBeenCalledTimes(2);
+  // Reopening starts with an empty form.
+  expect(openAddDialog().getByLabelText("Name")).toHaveValue("");
 });
 
-test("shows an error when adding fails and keeps the form contents", async () => {
+test("shows an error in the dialog when adding fails, and keeps the form contents", async () => {
   getSubscriptions.mockResolvedValue([]);
   createSubscription.mockRejectedValue(new Error("500"));
   render(<App />);
   await screen.findByText(/no subscriptions yet/i);
 
-  userEvent.type(screen.getByLabelText("Name"), "Netflix");
-  userEvent.type(screen.getByLabelText("Type"), "OTT");
-  userEvent.type(screen.getByLabelText("Price (₹)"), "199");
-  userEvent.click(screen.getByRole("button", { name: "Add" }));
+  const dialog = openAddDialog();
+  userEvent.type(dialog.getByLabelText("Name"), "Netflix");
+  userEvent.type(dialog.getByLabelText("Type"), "OTT");
+  userEvent.type(dialog.getByLabelText("Price (₹)"), "199");
+  userEvent.click(dialog.getByRole("button", { name: "Add" }));
 
-  expect(await screen.findByText(/couldn't add the subscription/i)).toBeInTheDocument();
-  expect(screen.getByLabelText("Name")).toHaveValue("Netflix");
-  expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+  // Inside the dialog, since the page's banner is behind it.
+  expect(await dialog.findByText(/couldn't add the subscription/i)).toBeInTheDocument();
+  expect(dialog.getByLabelText("Name")).toHaveValue("Netflix");
+  expect(dialog.getByRole("button", { name: "Add" })).toBeEnabled();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
 });
 
 const deleteSpotify = () => {

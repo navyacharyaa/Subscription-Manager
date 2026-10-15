@@ -4,11 +4,13 @@ import DataTools from "./components/DataTools";
 import ErrorBanner from "./components/ErrorBanner";
 import AppShell from "./components/layout/AppShell";
 import Overview from "./components/overview/Overview";
+import AddSubscriptionModal from "./components/subscriptions/AddSubscriptionModal";
 import DeleteSubscriptionModal from "./components/subscriptions/DeleteSubscriptionModal";
 import EditSubscriptionModal from "./components/subscriptions/EditSubscriptionModal";
 import SubscriptionList from "./components/subscriptions/SubscriptionList";
-import SubscriptionForm from "./components/SubscriptionForm";
 import UpcomingRenewals from "./components/UpcomingRenewals";
+import { ToastProvider } from "./components/ui/Toast";
+import { useToast } from "./components/ui/useToast";
 import { useBudget } from "./hooks/useBudget";
 import { useRenewalReminders } from "./hooks/useRenewalReminders";
 import { useSubscriptions } from "./hooks/useSubscriptions";
@@ -29,15 +31,23 @@ import {
   upcomingRenewals,
 } from "./utils";
 
-export default function App() {
+// Wording for the toast after a status change.
+const STATUS_CHANGE_WORDS = {
+  PAUSED: "paused",
+  CANCELLED: "marked as cancelled",
+};
+
+function SubscriptionManager() {
   const { subs, loading, error, refresh, add, update, remove, importMany } = useSubscriptions();
+  const toast = useToast();
   const { budget, setBudget } = useBudget();
   const reminders = useRenewalReminders(subs, !loading);
   const [filter, setFilter] = useState(ALL_TYPES);
   const [statusFilter, setStatusFilter] = useState(ALL_STATUSES);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("renewal");
-  // Which subscription's edit or delete dialog is open (UI state only).
+  // Which dialog is open (UI state only).
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
@@ -75,21 +85,51 @@ export default function App() {
   // For the notifications bell in the top bar.
   const upcoming = upcomingRenewals(subs, UPCOMING_DAYS);
 
-  // Until adding moves into a dialog, the top bar's Add button takes you to the form.
-  const goToAddForm = () => {
-    document.getElementById("add-subscription")?.scrollIntoView({ block: "start" });
-    document.getElementById("sub-name")?.focus({ preventScroll: true });
+  const openAdd = () => setAdding(true);
+
+  // The data actions, plus a toast when they succeed. Failures already show in the error
+  // banner, and inside a dialog when one is open.
+  const addSubscription = async (data) => {
+    const result = await add(data);
+    if (result.ok) toast(`${data.name} added`);
+    return result;
   };
 
-  // Same request the cards used to make: every current value, with the new status.
-  const changeStatus = (sub, status) => update(sub.id, { ...toPayload(toFormValues(sub)), status });
+  const saveSubscription = async (id, data) => {
+    const result = await update(id, data);
+    if (result.ok) toast(`${data.name} saved`);
+    return result;
+  };
+
+  // Same request as before: every current value, with the new status.
+  const changeStatus = async (sub, status) => {
+    const result = await update(sub.id, { ...toPayload(toFormValues(sub)), status });
+    if (result.ok) {
+      const words =
+        STATUS_CHANGE_WORDS[status] ?? (statusOf(sub) === "CANCELLED" ? "reactivated" : "resumed");
+      toast(`${sub.name} ${words}`);
+    }
+    return result;
+  };
 
   const confirmDelete = async (id) => {
+    const name = deleting?.name;
     const result = await remove(id);
     // Close the dialog now, then move focus: the deleted row's actions button is gone, so the
     // dialog can't hand focus back to it.
     flushSync(() => setDeleting(null));
-    if (result.ok) document.getElementById("subscriptions-heading")?.focus();
+    if (result.ok) {
+      document.getElementById("subscriptions-heading")?.focus();
+      toast(`${name} deleted`);
+    }
+    return result;
+  };
+
+  const importSubscriptions = async (items) => {
+    const result = await importMany(items);
+    if (result.ok) {
+      toast(`Imported ${items.length} subscription${items.length === 1 ? "" : "s"}`);
+    }
     return result;
   };
 
@@ -104,7 +144,7 @@ export default function App() {
   const sectionHeading = "text-lg font-semibold tracking-tight text-fg";
 
   return (
-    <AppShell search={search} onSearch={setSearch} upcoming={upcoming} onAdd={goToAddForm}>
+    <AppShell search={search} onSearch={setSearch} upcoming={upcoming} onAdd={openAdd}>
       <div className="space-y-10">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Your subscriptions</h1>
@@ -125,7 +165,7 @@ export default function App() {
           chartData={chartData}
           budget={budget}
           onSetBudget={setBudget}
-          onAdd={goToAddForm}
+          onAdd={openAdd}
         />
 
         {/* A plain scroll target: the panel inside is already a labelled region. */}
@@ -150,14 +190,7 @@ export default function App() {
           <h2 id="subscriptions-heading" tabIndex={-1} className={`${sectionHeading} outline-none`}>
             Subscriptions
           </h2>
-          <div
-            id="add-subscription"
-            className="mt-4 scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card"
-          >
-            <h3 className="text-base font-semibold text-fg">Add a subscription</h3>
-            <SubscriptionForm onSubmit={add} typeSuggestions={typeSuggestions} />
-          </div>
-          <div className="mt-6">
+          <div className="mt-4">
             <SubscriptionList
               loading={loading}
               subs={subs}
@@ -191,13 +224,19 @@ export default function App() {
           <h2 id="data-heading" className={sectionHeading}>
             Import and export
           </h2>
-          {!loading && <DataTools subs={subs} onImport={importMany} />}
+          {!loading && <DataTools subs={subs} onImport={importSubscriptions} />}
         </section>
       </div>
 
+      <AddSubscriptionModal
+        open={adding}
+        onAdd={addSubscription}
+        onClose={() => setAdding(false)}
+        typeSuggestions={typeSuggestions}
+      />
       <EditSubscriptionModal
         subscription={editing}
-        onSave={update}
+        onSave={saveSubscription}
         onClose={() => setEditing(null)}
         typeSuggestions={typeSuggestions}
       />
@@ -207,5 +246,14 @@ export default function App() {
         onClose={() => setDeleting(null)}
       />
     </AppShell>
+  );
+}
+
+// The toast provider lives here (not in main.jsx) so the app, including in tests, always has it.
+export default function App() {
+  return (
+    <ToastProvider>
+      <SubscriptionManager />
+    </ToastProvider>
   );
 }

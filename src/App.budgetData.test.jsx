@@ -153,19 +153,22 @@ describe("CSV import", () => {
     await renderApp([NETFLIX]);
     upload(CSV);
 
-    const preview = await screen.findByRole("region", { name: "Import from subs.csv" });
+    const preview = await screen.findByRole("dialog", { name: "Import from subs.csv" });
     expect(within(preview).getByText("Ready to import 2 subscriptions.")).toBeInTheDocument();
     expect(
       within(preview).getByText(/Skipping 1 already in your list: netflix/),
     ).toBeInTheDocument();
     expect(within(preview).getByText("Row 5: Name is required")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Import from subs.csv" })).toHaveFocus();
+    // Focus starts on the main action.
+    expect(within(preview).getByRole("button", { name: "Import 2" })).toHaveFocus();
 
     importSubscriptions.mockResolvedValue([]);
     getSubscriptions.mockResolvedValue([NETFLIX, { ...NETFLIX, id: 5, name: "Prime" }]);
     userEvent.click(within(preview).getByRole("button", { name: "Import 2" }));
 
-    expect(await screen.findByText("Imported 2 subscriptions.")).toBeInTheDocument();
+    expect(await screen.findByRole("status", { name: "Notifications" })).toHaveTextContent(
+      "Imported 2 subscriptions",
+    );
     expect(importSubscriptions).toHaveBeenCalledWith([
       {
         name: "Prime",
@@ -184,7 +187,7 @@ describe("CSV import", () => {
         status: "ACTIVE",
       },
     ]);
-    expect(screen.queryByRole("region", { name: /Import from/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import CSV" })).toHaveFocus();
     expect(await screen.findByRole("heading", { name: "Prime" })).toBeInTheDocument();
   });
@@ -192,11 +195,11 @@ describe("CSV import", () => {
   test("cancel closes the preview without importing", async () => {
     await renderApp([NETFLIX]);
     upload(CSV);
-    const preview = await screen.findByRole("region", { name: "Import from subs.csv" });
+    const preview = await screen.findByRole("dialog", { name: "Import from subs.csv" });
 
     userEvent.click(within(preview).getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByRole("region", { name: /Import from/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(importSubscriptions).not.toHaveBeenCalled();
   });
 
@@ -204,17 +207,17 @@ describe("CSV import", () => {
     await renderApp([NETFLIX]);
     upload("title,cost\nNetflix,649", "bank.csv");
 
-    const preview = await screen.findByRole("region", { name: "Import from bank.csv" });
+    const preview = await screen.findByRole("dialog", { name: "Import from bank.csv" });
     expect(within(preview).getByText(/^Missing columns: name, price\./)).toBeInTheDocument();
     expect(within(preview).queryByRole("button", { name: /^Import \d/ })).not.toBeInTheDocument();
-    userEvent.click(within(preview).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("region", { name: /Import from/ })).not.toBeInTheDocument();
+    userEvent.click(within(preview).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   test("shows the server's reasons when it rejects the import", async () => {
     await renderApp([NETFLIX]);
     upload("name,price\nPrime,1499\nHotstar,299");
-    const preview = await screen.findByRole("region", { name: "Import from subs.csv" });
+    const preview = await screen.findByRole("dialog", { name: "Import from subs.csv" });
 
     importSubscriptions.mockRejectedValue(
       Object.assign(new Error("400"), {
@@ -228,15 +231,18 @@ describe("CSV import", () => {
     expect(within(preview).getByRole("button", { name: "Import 2" })).toBeEnabled();
   });
 
-  test("shows the general error banner when the import fails for another reason", async () => {
+  test("explains in the dialog when the import fails for another reason", async () => {
     await renderApp([NETFLIX]);
     upload("name,price\nPrime,1499");
-    const preview = await screen.findByRole("region", { name: "Import from subs.csv" });
+    const preview = await screen.findByRole("dialog", { name: "Import from subs.csv" });
 
     importSubscriptions.mockRejectedValue(new Error("Network Error"));
     userEvent.click(within(preview).getByRole("button", { name: "Import 1" }));
 
-    expect(await screen.findByText(/couldn't import the subscriptions/i)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Import from subs.csv" })).toBeInTheDocument();
+    // Inside the dialog, since the page's banner is behind it; the dialog stays open.
+    expect(
+      await within(preview).findByText(/couldn't import the subscriptions/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Import from subs.csv" })).toBeInTheDocument();
   });
 });

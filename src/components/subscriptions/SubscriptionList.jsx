@@ -68,7 +68,7 @@ export default function SubscriptionList({
     if (loadFailed) return null;
     return (
       <p className="rounded-xl border border-dashed border-line-strong px-6 py-8 text-center text-sm text-fg-muted">
-        No subscriptions yet. Add your first one above.
+        No subscriptions yet. Use Add subscription to add your first one.
       </p>
     );
   }

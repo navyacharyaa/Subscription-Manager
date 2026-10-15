@@ -28,6 +28,7 @@ export default function EditSubscriptionModal({ subscription, onSave, onClose, t
           onCancel={onClose}
           submitLabel="Save changes"
           submittingLabel="Saving…"
+          failureMessage="Couldn't save your changes. Nothing was saved; try again."
           autoFocus
           showStatus
           className=""

@@ -66,14 +66,18 @@ test("search lives in the top bar and filters the list", async () => {
   ).toEqual(["Spotify"]);
 });
 
-test("Add subscription takes you to the form and focuses the name field", async () => {
-  Element.prototype.scrollIntoView = vi.fn();
+test("Add subscription opens a dialog with focus on the name, and returns focus on close", async () => {
   await renderApp();
+  const addButton = screen.getByRole("button", { name: "Add subscription" });
+  addButton.focus();
 
-  userEvent.click(screen.getByRole("button", { name: "Add subscription" }));
+  userEvent.click(addButton);
 
-  expect(screen.getByLabelText("Name")).toHaveFocus();
-  expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  const dialog = screen.getByRole("dialog", { name: "Add a subscription" });
+  expect(within(dialog).getByLabelText("Name")).toHaveFocus();
+  userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(addButton).toHaveFocus();
 });
 
 describe("notifications", () => {

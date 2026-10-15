@@ -21,9 +21,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("ui-preview"
 } else {
   root.render(
     <StrictMode>
-      <ToastProvider>
-        <App />
-      </ToastProvider>
+      <App />
     </StrictMode>,
   );
 }

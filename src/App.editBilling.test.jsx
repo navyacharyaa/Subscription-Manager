@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { createSubscription, getSubscriptions, updateSubscription } from "./api";
-import { actionsButton, chooseAction } from "./test/listActions";
+import { actionsButton, chooseAction, openAddDialog } from "./test/listActions";
 
 vi.mock("./api");
 
@@ -69,11 +69,12 @@ describe("billing cycle", () => {
     render(<App />);
     await screen.findByText(/no subscriptions yet/i);
 
-    userEvent.type(screen.getByLabelText("Name"), "Game Pass");
-    userEvent.type(screen.getByLabelText("Type"), "Gaming");
-    userEvent.type(screen.getByLabelText("Price (₹)"), "1200");
-    userEvent.selectOptions(screen.getByLabelText("Billed"), "YEARLY");
-    userEvent.click(screen.getByRole("button", { name: "Add" }));
+    const dialog = openAddDialog();
+    userEvent.type(dialog.getByLabelText("Name"), "Game Pass");
+    userEvent.type(dialog.getByLabelText("Type"), "Gaming");
+    userEvent.type(dialog.getByLabelText("Price (₹)"), "1200");
+    userEvent.selectOptions(dialog.getByLabelText("Billed"), "YEARLY");
+    userEvent.click(dialog.getByRole("button", { name: "Add" }));
 
     expect(await screen.findByRole("heading", { name: "Game Pass" })).toBeInTheDocument();
     expect(createSubscription).toHaveBeenCalledWith({
@@ -84,7 +85,8 @@ describe("billing cycle", () => {
       billingCycle: "YEARLY",
       status: "ACTIVE",
     });
-    expect(screen.getByLabelText("Billed")).toHaveValue("MONTHLY"); // form reset
+    // A new dialog starts from the defaults again.
+    expect(openAddDialog().getByLabelText("Billed")).toHaveValue("MONTHLY");
   });
 
   test("shows field errors returned by the server when adding", async () => {
@@ -93,15 +95,16 @@ describe("billing cycle", () => {
     render(<App />);
     await screen.findByText(/no subscriptions yet/i);
 
-    userEvent.type(screen.getByLabelText("Name"), "Netflix");
-    userEvent.type(screen.getByLabelText("Type"), "OTT");
-    userEvent.type(screen.getByLabelText("Price (₹)"), "649");
-    userEvent.click(screen.getByRole("button", { name: "Add" }));
+    const dialog = openAddDialog();
+    userEvent.type(dialog.getByLabelText("Name"), "Netflix");
+    userEvent.type(dialog.getByLabelText("Type"), "OTT");
+    userEvent.type(dialog.getByLabelText("Price (₹)"), "649");
+    userEvent.click(dialog.getByRole("button", { name: "Add" }));
 
-    expect(await screen.findByText("Name is too long")).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Name")).toHaveValue("Netflix");
-    // Field errors replace the generic banner.
+    expect(await dialog.findByText("Name is too long")).toBeInTheDocument();
+    expect(dialog.getByLabelText("Name")).toHaveAttribute("aria-invalid", "true");
+    expect(dialog.getByLabelText("Name")).toHaveValue("Netflix");
+    // Field errors replace the generic message, in the dialog and in the banner.
     expect(screen.queryByText(/couldn't add the subscription/i)).not.toBeInTheDocument();
   });
 });
@@ -124,8 +127,8 @@ describe("editing", () => {
     expect(editor.getByLabelText("Price (₹)")).toHaveValue(649);
     expect(editor.getByLabelText("Billed")).toHaveValue("MONTHLY");
     expect(editor.getByLabelText("Renewal date")).toHaveValue("2099-01-01");
-    // The add form keeps its own, separate fields.
-    expect(screen.getAllByLabelText("Name")).toHaveLength(2);
+    // Only the edit dialog is open: adding has its own dialog.
+    expect(screen.getAllByLabelText("Name")).toHaveLength(1);
   });
 
   test("saves the changes, refreshes the list and returns focus to the menu", async () => {
@@ -207,13 +210,14 @@ describe("editing", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  test("shows the error banner when saving fails for another reason", async () => {
+  test("explains in the dialog when saving fails for another reason", async () => {
     const editor = await openEditor();
     updateSubscription.mockRejectedValue(new Error("Network Error"));
 
     userEvent.click(editor.getByRole("button", { name: "Save changes" }));
 
-    expect(await screen.findByText(/couldn't save your changes/i)).toBeInTheDocument();
+    // Inside the dialog, since the page's banner is behind it.
+    expect(await editor.findByText(/couldn't save your changes/i)).toBeInTheDocument();
     await waitFor(() => expect(editor.getByRole("button", { name: "Save changes" })).toBeEnabled());
     expect(editor.getByLabelText("Name")).toHaveValue("Netflix");
   });

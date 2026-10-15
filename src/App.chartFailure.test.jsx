@@ -28,5 +28,5 @@ test("a failed chart load shows a message and leaves the rest of the app working
     await screen.findByText(/spending chart couldn't be loaded/i, {}, { timeout: 5000 }),
   ).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Netflix" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Add subscription" })).toBeInTheDocument();
 });
