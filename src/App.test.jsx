@@ -24,7 +24,7 @@ test("shows a loading state, then the subscriptions and total", async () => {
   expect(screen.getByText(/loading subscriptions/i)).toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Netflix" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Spotify" })).toBeInTheDocument();
-  expect(screen.getByText("₹318.50 / month")).toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "Monthly spend" })).toHaveTextContent("₹318.50 / month");
   expect(screen.getByText("No renewal date")).toBeInTheDocument();
   expect(screen.queryByText(/loading subscriptions/i)).not.toBeInTheDocument();
 });

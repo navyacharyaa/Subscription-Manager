@@ -1,10 +1,9 @@
-import { lazy, Suspense, useState } from "react";
-import BudgetMeter from "./components/BudgetMeter";
-import ChartErrorBoundary from "./components/ChartErrorBoundary";
+import { useState } from "react";
 import DataTools from "./components/DataTools";
 import ErrorBanner from "./components/ErrorBanner";
 import AppShell from "./components/layout/AppShell";
 import ListControls from "./components/ListControls";
+import Overview from "./components/overview/Overview";
 import SubscriptionCard from "./components/SubscriptionCard";
 import SubscriptionForm from "./components/SubscriptionForm";
 import UpcomingRenewals from "./components/UpcomingRenewals";
@@ -16,7 +15,6 @@ import {
   ALL_TYPES,
   STATUSES,
   UPCOMING_DAYS,
-  formatPrice,
   groupSpendByType,
   isActive,
   matchesSearch,
@@ -26,9 +24,6 @@ import {
   typeKey,
   upcomingRenewals,
 } from "./utils";
-
-// recharts is most of the bundle, so the chart is loaded on demand.
-const SpendChart = lazy(() => import("./components/SpendChart"));
 
 export default function App() {
   const { subs, loading, error, refresh, add, update, remove, importMany } = useSubscriptions();
@@ -164,41 +159,18 @@ export default function App() {
 
         <ErrorBanner message={error} onRetry={refresh} />
 
-        <section id="overview" aria-labelledby="overview-heading" className="scroll-mt-24">
-          <h2 id="overview-heading" className={sectionHeading}>
-            Overview
-          </h2>
-          <div className="mt-4 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface p-5 shadow-card">
-              <p className="text-sm font-medium text-fg-muted">Monthly spend</p>
-              <p className="mt-1 text-3xl font-semibold tracking-tight text-fg tabular-nums">
-                {formatPrice(monthlyTotal)} / month
-              </p>
-              <p className="mt-1 text-sm text-fg-muted">
-                {formatPrice(monthlyTotal * 12)} / year · yearly plans counted as a twelfth per
-                month
-              </p>
-              {inactiveSubs.length > 0 && (
-                <p className="mt-2 text-sm text-success-soft-fg">
-                  Saving {formatPrice(monthlySavings)} / month with {inactiveSubs.length} paused or
-                  cancelled
-                </p>
-              )}
-              {!loading && (
-                <BudgetMeter monthlyTotal={monthlyTotal} budget={budget} onSetBudget={setBudget} />
-              )}
-            </div>
-            {!loading && chartData.length > 0 && (
-              <div className="flex justify-center rounded-xl border border-line bg-surface p-5 shadow-card">
-                <ChartErrorBoundary>
-                  <Suspense fallback={<div className="aspect-square w-full max-w-[400px]" />}>
-                    <SpendChart data={chartData} />
-                  </Suspense>
-                </ChartErrorBoundary>
-              </div>
-            )}
-          </div>
-        </section>
+        <Overview
+          loading={loading}
+          subs={subs}
+          monthlyTotal={monthlyTotal}
+          monthlySavings={monthlySavings}
+          statusCounts={statusCounts}
+          upcoming={upcoming}
+          chartData={chartData}
+          budget={budget}
+          onSetBudget={setBudget}
+          onAdd={goToAddForm}
+        />
 
         {/* A plain scroll target: the panel inside is already a labelled region. */}
         <div id="renewals" className="scroll-mt-24">

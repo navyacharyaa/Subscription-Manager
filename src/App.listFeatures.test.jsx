@@ -45,13 +45,15 @@ describe("upcoming renewals panel", () => {
     await renderApp();
     const panel = screen.getByRole("region", { name: "Upcoming renewals" });
 
-    const rows = within(panel)
-      .getAllByRole("listitem")
-      .map((li) => li.textContent);
-    expect(rows).toEqual([
-      "Netflix · Renews in 2 days₹649.00",
-      "Game Pass · Renews in 6 days₹499.00",
-    ]);
+    const rows = within(panel).getAllByRole("listitem");
+    const expected = [
+      ["Netflix", "Renews in 2 days", "₹649.00"],
+      ["Game Pass", "Renews in 6 days", "₹499.00"],
+    ];
+    expect(rows).toHaveLength(expected.length);
+    expected.forEach((texts, i) => {
+      for (const text of texts) expect(rows[i]).toHaveTextContent(text);
+    });
     expect(within(panel).getByText("₹1,148.00 due")).toBeInTheDocument();
   });
 

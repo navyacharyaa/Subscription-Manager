@@ -22,7 +22,11 @@ test("a failed chart load shows a message and leaves the rest of the app working
   ]);
   render(<App />);
 
-  expect(await screen.findByText(/spending chart couldn't be loaded/i)).toBeInTheDocument();
+  // The message appears once the lazy import fails, which can take over a second when the whole
+  // suite runs in parallel, so wait longer than findBy's 1s default.
+  expect(
+    await screen.findByText(/spending chart couldn't be loaded/i, {}, { timeout: 5000 }),
+  ).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Netflix" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
 });

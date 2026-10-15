@@ -46,8 +46,9 @@ describe("billing cycle", () => {
     await screen.findByRole("heading", { name: "Netflix" });
 
     // 649 + 1200/12
-    expect(screen.getByText("₹749.00 / month")).toBeInTheDocument();
-    expect(screen.getByText(/₹8,988.00 \/ year/)).toBeInTheDocument();
+    const spend = screen.getByRole("group", { name: "Monthly spend" });
+    expect(spend).toHaveTextContent("₹749.00 / month");
+    expect(spend).toHaveTextContent("₹8,988.00 / year");
 
     expect(within(card("Netflix")).getByText("₹649.00 / month")).toBeInTheDocument();
     expect(within(card("Game Pass")).getByText(/₹1,200.00 \/ year/)).toBeInTheDocument();

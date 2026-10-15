@@ -64,12 +64,12 @@ afterEach(() => {
 test("only active subscriptions count towards spend; the rest show as savings", async () => {
   await renderApp();
 
-  // The header total and Netflix's own card; Spotify and Prime aren't counted in the header.
-  expect(screen.getAllByText("₹649.00 / month")).toHaveLength(2);
+  // Only Netflix is active, so it alone makes up the monthly spend.
+  expect(screen.getByRole("group", { name: "Monthly spend" })).toHaveTextContent("₹649.00 / month");
   // 119 + 1499/12 = 243.92
-  expect(
-    screen.getByText(/Saving ₹243.92 \/ month with 2 paused or\s+cancelled/),
-  ).toBeInTheDocument();
+  const savings = screen.getByRole("group", { name: "Monthly savings" });
+  expect(savings).toHaveTextContent("₹243.92 / month");
+  expect(savings).toHaveTextContent("From 2 paused or cancelled");
 });
 
 test("marks paused and cancelled cards, without a renewal countdown", async () => {
@@ -90,10 +90,11 @@ test("marks paused and cancelled cards, without a renewal countdown", async () =
 test("leaves inactive subscriptions out of upcoming renewals, even when due soon", async () => {
   await renderApp();
   const panel = screen.getByRole("region", { name: "Upcoming renewals" });
-  const rows = within(panel)
-    .getAllByRole("listitem")
-    .map((li) => li.textContent);
-  expect(rows).toEqual(["Netflix · Renews in 2 days₹649.00"]);
+  const rows = within(panel).getAllByRole("listitem");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent("Netflix");
+  expect(rows[0]).toHaveTextContent("Renews in 2 days");
+  expect(rows[0]).toHaveTextContent("₹649.00");
 });
 
 test("sorts inactive subscriptions last by next renewal (ties by name)", async () => {

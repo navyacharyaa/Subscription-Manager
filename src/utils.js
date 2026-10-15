@@ -219,3 +219,52 @@ export const toPayload = (form) => ({
   billingCycle: form.billingCycle,
   status: form.status,
 });
+
+// Whole rupees for compact places such as chart axes: ₹1,499.
+const inrWhole = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+export const formatPriceShort = (amount) => inrWhole.format(Number(amount) || 0);
+
+const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
+// Display only: projected charges for the current month and the 11 after it, from active
+// subscriptions. A subscription with a renewal date is charged on each renewal (monthly plans
+// every month, yearly plans once). Without a date the charge month is unknown, so a monthly plan
+// counts every month and a yearly plan is spread at a twelfth per month (`estimated` marks
+// months that include such a spread). Returns [{ key: "2026-10", date, total, estimated }].
+export const projectMonthlyCharges = (subs, today = new Date(), months = 12) => {
+  const start = new Date(today.getFullYear(), today.getMonth(), 1);
+  const buckets = Array.from({ length: months }, (_, i) => {
+    const date = addMonths(start, i);
+    return { key: monthKey(date), date, total: 0, estimated: false };
+  });
+  const byKey = new Map(buckets.map((b) => [b.key, b]));
+  const windowEnd = addMonths(start, months); // exclusive
+
+  for (const sub of subs.filter(isActive)) {
+    const price = Number(sub.price) || 0;
+    const yearly = billingCycleOf(sub) === "YEARLY";
+    const next = parseLocalDate(nextRenewalDate(sub, today));
+
+    if (!next) {
+      for (const b of buckets) {
+        b.total += yearly ? price / 12 : price;
+        if (yearly) b.estimated = true;
+      }
+      continue;
+    }
+
+    // Each following charge is the next renewal after the previous one. Asking nextRenewalDate
+    // (which counts from the stored date) avoids month-end drift: the 31st stays the 31st.
+    for (let charge = next; charge < windowEnd;) {
+      const bucket = byKey.get(monthKey(charge));
+      if (bucket) bucket.total += price;
+      const dayAfter = new Date(charge.getFullYear(), charge.getMonth(), charge.getDate() + 1);
+      charge = parseLocalDate(nextRenewalDate(sub, dayAfter));
+    }
+  }
+  return buckets;
+};

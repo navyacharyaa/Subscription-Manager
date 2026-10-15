@@ -5,6 +5,7 @@ import {
   daysUntilRenewal,
   describeRenewal,
   formatPrice,
+  formatPriceShort,
   groupSpendByType,
   isActive,
   isUrgent,
@@ -12,6 +13,7 @@ import {
   monthlyCost,
   nextRenewalDate,
   parseLocalDate,
+  projectMonthlyCharges,
   sortSubscriptions,
   statusOf,
   sumMonthlyCosts,
@@ -375,5 +377,64 @@ describe("status", () => {
       "Active later",
       "Paused soon",
     ]);
+  });
+});
+
+describe("projectMonthlyCharges", () => {
+  const today = new Date(2026, 9, 15); // 15 Oct 2026
+  const totals = (subs) =>
+    projectMonthlyCharges(subs, today).map((b) => [b.key, Math.round(b.total * 100) / 100]);
+
+  test("covers this month and the next 11", () => {
+    const keys = projectMonthlyCharges([], today).map((b) => b.key);
+    expect(keys).toHaveLength(12);
+    expect(keys[0]).toBe("2026-10");
+    expect(keys[11]).toBe("2027-09");
+  });
+
+  test("charges monthly plans on each renewal, from the next one on", () => {
+    // Renewed on the 10th: this month's charge has passed, so October is 0.
+    const result = totals([{ price: 100, renewalDate: "2026-09-10" }]);
+    expect(result[0]).toEqual(["2026-10", 0]);
+    expect(result.slice(1).every(([, t]) => t === 100)).toBe(true);
+    // Renews on the 20th: still to come this month.
+    expect(totals([{ price: 50, renewalDate: "2026-09-20" }])[0]).toEqual(["2026-10", 50]);
+  });
+
+  test("charges yearly plans the full price once, in their renewal month", () => {
+    const result = totals([{ price: 1200, renewalDate: "2025-03-05", billingCycle: "YEARLY" }]);
+    expect(result.filter(([, t]) => t > 0)).toEqual([["2027-03", 1200]]);
+  });
+
+  test("keeps month-end plans on their day without drifting", () => {
+    // Billed on the 31st: Oct 31, Nov 30, Dec 31... every month gets exactly one charge.
+    const result = totals([{ price: 10, renewalDate: "2026-01-31" }]);
+    expect(result.every(([, t]) => t === 10)).toBe(true);
+  });
+
+  test("spreads undated yearly plans and marks those months as estimated", () => {
+    const result = projectMonthlyCharges(
+      [
+        { price: 1200, billingCycle: "YEARLY" },
+        { price: 30, renewalDate: null },
+      ],
+      today,
+    );
+    expect(result.every((b) => b.total === 130 && b.estimated)).toBe(true);
+  });
+
+  test("leaves out paused and cancelled subscriptions", () => {
+    const result = totals([
+      { price: 100, renewalDate: "2026-10-20", status: "PAUSED" },
+      { price: 100, renewalDate: "2026-10-20", status: "CANCELLED" },
+    ]);
+    expect(result.every(([, t]) => t === 0)).toBe(true);
+  });
+});
+
+describe("formatPriceShort", () => {
+  test("rounds to whole rupees with Indian grouping", () => {
+    expect(formatPriceShort(149999.6)).toBe("₹1,50,000");
+    expect(formatPriceShort(undefined)).toBe("₹0");
   });
 });

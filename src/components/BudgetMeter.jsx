@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { Target } from "lucide-react";
 import { formatPrice } from "../utils";
+import Button from "./ui/Button";
+import Card from "./ui/Card";
+import { Field, Input } from "./ui/Field";
+import { cn } from "./ui/cn";
 
 // From this share of the budget, the meter turns amber as a warning.
 const WARN_AT = 0.9;
 
-const smallButton =
-  "cursor-pointer rounded bg-subtle px-3 py-1 text-sm font-medium text-fg hover:bg-line";
-
+// Monthly budget: set it, see spend against it, change or remove it.
 export default function BudgetMeter({ monthlyTotal, budget, onSetBudget }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -29,19 +32,23 @@ export default function BudgetMeter({ monthlyTotal, budget, onSetBudget }) {
     setEditing(false);
   };
 
+  let body;
   if (editing) {
-    return (
+    body = (
       <form
         onSubmit={submit}
         onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
         noValidate
-        className="mx-auto mt-3 flex max-w-md flex-wrap items-end justify-center gap-2"
+        className="flex flex-wrap items-start gap-3"
       >
-        <div className="flex flex-col gap-1">
-          <label htmlFor="budget-amount" className="text-sm font-medium">
-            Monthly budget (₹)
-          </label>
-          <input
+        <Field
+          label="Monthly budget (₹)"
+          htmlFor="budget-amount"
+          error={error}
+          errorId="budget-error"
+          className="w-full sm:w-56"
+        >
+          <Input
             id="budget-amount"
             type="number"
             inputMode="decimal"
@@ -55,68 +62,74 @@ export default function BudgetMeter({ monthlyTotal, budget, onSetBudget }) {
             autoFocus
             aria-invalid={Boolean(error)}
             aria-describedby={error ? "budget-error" : undefined}
-            className="w-40 rounded border border-line-strong bg-surface px-2 py-1.5 text-fg aria-invalid:border-2 aria-invalid:border-danger"
           />
+        </Field>
+        {/* Offset by the label's height (20px line + 6px gap) so the buttons line up with the
+            input, with or without an error below it. */}
+        <div className="flex gap-2 sm:mt-[1.625rem]">
+          <Button type="submit" variant="primary">
+            Save budget
+          </Button>
+          <Button variant="ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
         </div>
-        <button
-          type="submit"
-          className={`${smallButton} bg-primary py-1.5 text-on-primary! hover:bg-primary-hover`}
-        >
-          Save budget
-        </button>
-        <button type="button" onClick={() => setEditing(false)} className={`${smallButton} py-1.5`}>
-          Cancel
-        </button>
-        {error && (
-          <p id="budget-error" className="w-full text-center text-sm text-danger-soft-fg">
-            {error}
-          </p>
-        )}
       </form>
     );
-  }
-
-  if (!budget) {
-    return (
-      <div className="mt-3 text-center">
-        <button type="button" onClick={startEditing} className={smallButton}>
+  } else if (!budget) {
+    body = (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-fg-muted">
+          Set a limit for your monthly spend and see how close you are.
+        </p>
+        <Button onClick={startEditing}>
+          <Target aria-hidden="true" />
           Set a monthly budget
-        </button>
+        </Button>
       </div>
+    );
+  } else {
+    const used = monthlyTotal / budget;
+    const over = monthlyTotal > budget;
+    const warn = !over && used >= WARN_AT;
+    const barColour = over ? "bg-danger" : warn ? "bg-warning" : "bg-success";
+    const textColour = over
+      ? "font-semibold text-danger-soft-fg"
+      : warn
+        ? "font-medium text-warning-soft-fg"
+        : "text-fg-muted";
+
+    body = (
+      <>
+        <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-subtle">
+          <div
+            className={cn("h-full rounded-full transition-[width] duration-300", barColour)}
+            style={{ width: `${Math.min(used, 1) * 100}%` }}
+          />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p aria-live="polite" className={cn("text-sm", textColour)}>
+            {over
+              ? `Over budget by ${formatPrice(monthlyTotal - budget)}`
+              : `${formatPrice(budget - monthlyTotal)} left of ${formatPrice(budget)} / month`}
+            {warn && ` (${Math.round(used * 100)}% used)`}
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={startEditing}>
+              Change budget
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => onSetBudget(null)}>
+              Remove budget
+            </Button>
+          </div>
+        </div>
+      </>
     );
   }
 
-  const used = monthlyTotal / budget;
-  const over = monthlyTotal > budget;
-  const warn = !over && used >= WARN_AT;
-  const barColour = over ? "bg-danger" : warn ? "bg-warning" : "bg-success";
-  const textColour = over
-    ? "font-semibold text-danger-soft-fg"
-    : warn
-      ? "text-warning-soft-fg"
-      : "text-fg-muted";
-
   return (
-    <div className="mx-auto mt-3 max-w-md">
-      <div aria-hidden="true" className="h-2 overflow-hidden rounded bg-subtle">
-        <div className={`h-full ${barColour}`} style={{ width: `${Math.min(used, 1) * 100}%` }} />
-      </div>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p aria-live="polite" className={textColour}>
-          {over
-            ? `Over budget by ${formatPrice(monthlyTotal - budget)}`
-            : `${formatPrice(budget - monthlyTotal)} left of ${formatPrice(budget)} / month`}
-          {warn && ` (${Math.round(used * 100)}% used)`}
-        </p>
-        <span className="flex gap-2">
-          <button type="button" onClick={startEditing} className={smallButton}>
-            Change budget
-          </button>
-          <button type="button" onClick={() => onSetBudget(null)} className={smallButton}>
-            Remove budget
-          </button>
-        </span>
-      </div>
-    </div>
+    <Card title="Monthly budget" id="budget">
+      <div className="p-5">{body}</div>
+    </Card>
   );
 }
