@@ -28,6 +28,14 @@ public class SubscriptionService {
         return SubscriptionResponse.from(repository.save(new Subscription(request)));
     }
 
+    /** Saves all or none: one transaction, so a failure part-way rolls everything back. */
+    @Transactional
+    public List<SubscriptionResponse> createAll(List<SubscriptionRequest> requests) {
+        return repository.saveAll(requests.stream().map(Subscription::new).toList()).stream()
+                .map(SubscriptionResponse::from)
+                .toList();
+    }
+
     @Transactional
     public SubscriptionResponse update(long id, SubscriptionRequest request) {
         Subscription subscription = load(id);

@@ -148,6 +148,69 @@ class SubscriptionApiTest {
     }
 
     @Nested
+    class Import {
+
+        private ResultActions importJson(String json) throws Exception {
+            return mvc.perform(
+                    post("/subscriptions/import").contentType(MediaType.APPLICATION_JSON).content(json));
+        }
+
+        @Test
+        void createsAllAndReturnsThemWith201() throws Exception {
+            importJson(
+                            """
+                            [
+                              {"name": "Netflix", "type": "OTT", "price": 649},
+                              {"name": "Prime", "price": 1499, "billingCycle": "YEARLY", "status": "PAUSED",
+                               "renewalDate": "2026-03-01"}
+                            ]
+                            """)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$", hasSize(2)))
+                    .andExpect(jsonPath("$[0].id").isNumber())
+                    .andExpect(jsonPath("$[1].billingCycle").value("YEARLY"))
+                    .andExpect(jsonPath("$[1].status").value("PAUSED"));
+
+            mvc.perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(2)));
+        }
+
+        @Test
+        void savesNothingWhenAnyItemIsInvalid() throws Exception {
+            importJson(
+                            """
+                            [
+                              {"name": "Netflix", "price": 649},
+                              {"name": "Broken", "price": -5},
+                              {"name": "", "price": 1}
+                            ]
+                            """)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.title").value("Validation failed"))
+                    .andExpect(jsonPath("$.errors['[1].price']").value("Price can't be negative"))
+                    .andExpect(jsonPath("$.errors['[2].name']").value("Name is required"));
+
+            mvc.perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(0)));
+        }
+
+        @Test
+        void rejectsAnEmptyList() throws Exception {
+            importJson("[]")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.items").value("Nothing to import"));
+        }
+
+        @Test
+        void rejectsMoreThan500() throws Exception {
+            String items =
+                    String.join(",", java.util.Collections.nCopies(501, "{\"name\": \"X\", \"price\": 1}"));
+            importJson("[" + items + "]")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.items").value("Import at most 500 subscriptions at a time"));
+            mvc.perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(0)));
+        }
+    }
+
+    @Nested
     class Read {
 
         @Test

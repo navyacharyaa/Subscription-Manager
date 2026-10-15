@@ -44,6 +44,7 @@ All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-edito
 | `GET`    | `/subscriptions`      | `200` list, oldest first               |                 |
 | `GET`    | `/subscriptions/{id}` | `200` one subscription                 | `404`           |
 | `POST`   | `/subscriptions`      | `201` created, with a `Location` header | `400`           |
+| `POST`   | `/subscriptions/import` | `201` all created, as a list. All or nothing, at most 500. | `400` (item errors keyed like `[2].price`) |
 | `PUT`    | `/subscriptions/{id}` | `200` updated (full replace)           | `400`, `404`    |
 | `DELETE` | `/subscriptions/{id}` | `204`                                  | `404`           |
 

@@ -1,8 +1,11 @@
 package com.subscriptionmanager.backend.subscription;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +47,19 @@ public class SubscriptionController {
                         .buildAndExpand(created.id())
                         .toUri();
         return ResponseEntity.created(location).body(created);
+    }
+
+    /**
+     * Creates many subscriptions at once (CSV import). All or nothing: if any item is invalid,
+     * none are saved.
+     */
+    @PostMapping("/import")
+    public ResponseEntity<List<SubscriptionResponse>> importAll(
+            @RequestBody
+                    @NotEmpty(message = "Nothing to import")
+                    @Size(max = 500, message = "Import at most 500 subscriptions at a time")
+                    List<@Valid SubscriptionRequest> requests) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createAll(requests));
     }
 
     @PutMapping("/{id}")
