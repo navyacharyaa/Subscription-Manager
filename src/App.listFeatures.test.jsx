@@ -21,12 +21,9 @@ const SUBS = [
   { id: 5, name: "Game Pass", type: "Gaming", price: 499, renewalDate: inDays(6) },
 ];
 
-// Card titles in display order (the panel's own heading is excluded).
+// Card titles in display order (each card is an <article> named by its heading).
 const cardNames = () =>
-  screen
-    .getAllByRole("heading", { level: 2 })
-    .map((h) => h.textContent)
-    .filter((name) => name !== "Upcoming renewals");
+  screen.queryAllByRole("article").map((a) => within(a).getByRole("heading").textContent);
 
 const renderApp = async (subs = SUBS) => {
   getSubscriptions.mockResolvedValue(subs);

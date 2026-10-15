@@ -3,6 +3,7 @@ import BudgetMeter from "./components/BudgetMeter";
 import ChartErrorBoundary from "./components/ChartErrorBoundary";
 import DataTools from "./components/DataTools";
 import ErrorBanner from "./components/ErrorBanner";
+import AppShell from "./components/layout/AppShell";
 import ListControls from "./components/ListControls";
 import SubscriptionCard from "./components/SubscriptionCard";
 import SubscriptionForm from "./components/SubscriptionForm";
@@ -14,6 +15,7 @@ import {
   ALL_STATUSES,
   ALL_TYPES,
   STATUSES,
+  UPCOMING_DAYS,
   formatPrice,
   groupSpendByType,
   isActive,
@@ -22,6 +24,7 @@ import {
   statusOf,
   sumMonthlyCosts,
   typeKey,
+  upcomingRenewals,
 } from "./utils";
 
 // recharts is most of the bundle, so the chart is loaded on demand.
@@ -67,6 +70,15 @@ export default function App() {
   const isFiltered =
     activeFilter !== ALL_TYPES || statusFilter !== ALL_STATUSES || search.trim() !== "";
 
+  // For the notifications bell in the top bar.
+  const upcoming = upcomingRenewals(subs, UPCOMING_DAYS);
+
+  // Until adding moves into a dialog, the top bar's Add button takes you to the form.
+  const goToAddForm = () => {
+    document.getElementById("add-subscription")?.scrollIntoView({ block: "start" });
+    document.getElementById("sub-name")?.focus({ preventScroll: true });
+  };
+
   const clearFilters = () => {
     setFilter(ALL_TYPES);
     setStatusFilter(ALL_STATUSES);
@@ -76,32 +88,20 @@ export default function App() {
   let content;
   if (loading) {
     content = (
-      <p role="status" className="mt-8 text-center">
+      <p role="status" className="mt-6 text-center text-fg-muted">
         Loading subscriptions…
       </p>
     );
   } else if (subs.length === 0) {
     content = !error && (
-      <p className="mt-8 text-center text-slate-300">
+      <p className="mt-6 text-center text-fg-muted">
         No subscriptions yet. Add your first one above.
       </p>
     );
   } else {
     content = (
       <>
-        {chartData.length > 0 && (
-          <div className="mt-8 flex justify-center">
-            <ChartErrorBoundary>
-              <Suspense fallback={<div className="aspect-square w-full max-w-[400px]" />}>
-                <SpendChart data={chartData} />
-              </Suspense>
-            </ChartErrorBoundary>
-          </div>
-        )}
-
         <ListControls
-          search={search}
-          onSearch={setSearch}
           typeFilter={{
             groups: typeGroups,
             total: subs.length,
@@ -118,17 +118,17 @@ export default function App() {
           onSort={setSortBy}
         />
 
-        <p role="status" className="mt-3 text-center text-sm text-slate-300">
+        <p role="status" className="mt-3 text-center text-sm text-fg-muted">
           {isFiltered && `Showing ${visibleSubs.length} of ${subs.length} subscriptions`}
         </p>
 
         {visibleSubs.length === 0 ? (
-          <p className="mt-4 text-center text-slate-300">
+          <p className="mt-4 text-center text-fg-muted">
             No subscriptions match.{" "}
             <button
               type="button"
               onClick={clearFilters}
-              className="cursor-pointer text-sky-400 underline hover:text-sky-300"
+              className="cursor-pointer font-medium text-primary-soft-fg underline hover:text-primary"
             >
               Clear filters
             </button>
@@ -150,39 +150,95 @@ export default function App() {
     );
   }
 
+  const sectionHeading = "text-lg font-semibold tracking-tight text-fg";
+
   return (
-    <div className="min-h-screen bg-slate-900 p-5 text-white">
-      <h1 className="text-center text-3xl font-bold text-sky-400">
-        <span aria-hidden="true">🚀 </span>Subscription Manager
-      </h1>
+    <AppShell search={search} onSearch={setSearch} upcoming={upcoming} onAdd={goToAddForm}>
+      <div className="space-y-10">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">Your subscriptions</h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            What you pay for, what it costs, and what renews next.
+          </p>
+        </div>
 
-      <p className="mt-3 text-center text-xl font-semibold">{formatPrice(monthlyTotal)} / month</p>
-      <p className="text-center text-sm text-slate-300">
-        {formatPrice(monthlyTotal * 12)} / year · yearly plans counted as a twelfth per month
-      </p>
-      {!loading && (
-        <BudgetMeter monthlyTotal={monthlyTotal} budget={budget} onSetBudget={setBudget} />
-      )}
-      {inactiveSubs.length > 0 && (
-        <p className="mt-1 text-center text-sm text-green-300">
-          Saving {formatPrice(monthlySavings)} / month with {inactiveSubs.length} paused or
-          cancelled
-        </p>
-      )}
-
-      <div className="mt-5">
         <ErrorBanner message={error} onRetry={refresh} />
+
+        <section id="overview" aria-labelledby="overview-heading" className="scroll-mt-24">
+          <h2 id="overview-heading" className={sectionHeading}>
+            Overview
+          </h2>
+          <div className="mt-4 grid gap-6 lg:grid-cols-2">
+            <div className="rounded-xl border border-line bg-surface p-5 shadow-card">
+              <p className="text-sm font-medium text-fg-muted">Monthly spend</p>
+              <p className="mt-1 text-3xl font-semibold tracking-tight text-fg tabular-nums">
+                {formatPrice(monthlyTotal)} / month
+              </p>
+              <p className="mt-1 text-sm text-fg-muted">
+                {formatPrice(monthlyTotal * 12)} / year · yearly plans counted as a twelfth per
+                month
+              </p>
+              {inactiveSubs.length > 0 && (
+                <p className="mt-2 text-sm text-success-soft-fg">
+                  Saving {formatPrice(monthlySavings)} / month with {inactiveSubs.length} paused or
+                  cancelled
+                </p>
+              )}
+              {!loading && (
+                <BudgetMeter monthlyTotal={monthlyTotal} budget={budget} onSetBudget={setBudget} />
+              )}
+            </div>
+            {!loading && chartData.length > 0 && (
+              <div className="flex justify-center rounded-xl border border-line bg-surface p-5 shadow-card">
+                <ChartErrorBoundary>
+                  <Suspense fallback={<div className="aspect-square w-full max-w-[400px]" />}>
+                    <SpendChart data={chartData} />
+                  </Suspense>
+                </ChartErrorBoundary>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* A plain scroll target: the panel inside is already a labelled region. */}
+        <div id="renewals" className="scroll-mt-24">
+          {!loading && subs.length > 0 ? (
+            <UpcomingRenewals subs={subs} reminders={reminders} />
+          ) : (
+            <>
+              <h2 className={sectionHeading}>Upcoming renewals</h2>
+              <p className="mt-2 text-sm text-fg-muted">
+                {loading ? "Loading…" : "Add a subscription to see when it renews."}
+              </p>
+            </>
+          )}
+        </div>
+
+        <section
+          id="subscriptions"
+          aria-labelledby="subscriptions-heading"
+          className="scroll-mt-24"
+        >
+          <h2 id="subscriptions-heading" className={sectionHeading}>
+            Subscriptions
+          </h2>
+          <div
+            id="add-subscription"
+            className="mt-4 scroll-mt-24 rounded-xl border border-line bg-surface p-5 shadow-card"
+          >
+            <h3 className="text-base font-semibold text-fg">Add a subscription</h3>
+            <SubscriptionForm onSubmit={add} typeSuggestions={typeSuggestions} />
+          </div>
+          {content}
+        </section>
+
+        <section id="data" aria-labelledby="data-heading" className="scroll-mt-24">
+          <h2 id="data-heading" className={sectionHeading}>
+            Import and export
+          </h2>
+          {!loading && <DataTools subs={subs} onImport={importMany} />}
+        </section>
       </div>
-
-      {!loading && subs.length > 0 && <UpcomingRenewals subs={subs} reminders={reminders} />}
-
-      <div className="mt-6">
-        <SubscriptionForm onSubmit={add} typeSuggestions={typeSuggestions} />
-      </div>
-
-      {!loading && <DataTools subs={subs} onImport={importMany} />}
-
-      {content}
-    </div>
+    </AppShell>
   );
 }

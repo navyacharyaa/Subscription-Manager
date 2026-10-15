@@ -148,6 +148,12 @@
     color: var(--primary-soft-fg);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   dialog::backdrop {
     background: var(--overlay);
   }

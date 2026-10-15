@@ -14,7 +14,8 @@ export default function SpendChart({ data }) {
         ))}
       </Pie>
       <Tooltip formatter={(value) => formatPrice(value)} />
-      <Legend />
+      {/* Labels in the text colour: slice colours as text fail contrast; the swatch shows the slice. */}
+      <Legend formatter={(value) => <span className="text-fg">{value}</span>} />
     </PieChart>
   );
 }

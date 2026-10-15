@@ -12,7 +12,7 @@ export default function TypeFilter({ groups, total, value, onChange }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={groups.length === 0}
-        className="rounded bg-white px-2 py-1.5 text-slate-900 disabled:opacity-60"
+        className="rounded border border-line-strong bg-surface px-2 py-1.5 text-fg disabled:opacity-60"
       >
         <option value={ALL_TYPES}>All ({total})</option>
         {groups.map((t) => (

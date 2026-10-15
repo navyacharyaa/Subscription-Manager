@@ -16,7 +16,7 @@ export default class ChartErrorBoundary extends Component {
   render() {
     if (this.state.failed) {
       return (
-        <p className="py-10 text-center text-slate-300">
+        <p className="py-10 text-center text-fg-muted">
           The spending chart couldn't be loaded. Reload the page to try again.
         </p>
       );

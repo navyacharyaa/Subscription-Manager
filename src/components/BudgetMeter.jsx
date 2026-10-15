@@ -5,7 +5,7 @@ import { formatPrice } from "../utils";
 const WARN_AT = 0.9;
 
 const smallButton =
-  "cursor-pointer rounded bg-slate-200 px-3 py-1 text-sm font-medium text-slate-900 hover:bg-white";
+  "cursor-pointer rounded bg-subtle px-3 py-1 text-sm font-medium text-fg hover:bg-line";
 
 export default function BudgetMeter({ monthlyTotal, budget, onSetBudget }) {
   const [editing, setEditing] = useState(false);
@@ -55,17 +55,20 @@ export default function BudgetMeter({ monthlyTotal, budget, onSetBudget }) {
             autoFocus
             aria-invalid={Boolean(error)}
             aria-describedby={error ? "budget-error" : undefined}
-            className="w-40 rounded bg-white px-2 py-1.5 text-slate-900 aria-invalid:border-2 aria-invalid:border-red-400"
+            className="w-40 rounded border border-line-strong bg-surface px-2 py-1.5 text-fg aria-invalid:border-2 aria-invalid:border-danger"
           />
         </div>
-        <button type="submit" className={`${smallButton} bg-sky-400 py-1.5 hover:bg-sky-300`}>
+        <button
+          type="submit"
+          className={`${smallButton} bg-primary py-1.5 text-on-primary! hover:bg-primary-hover`}
+        >
           Save budget
         </button>
         <button type="button" onClick={() => setEditing(false)} className={`${smallButton} py-1.5`}>
           Cancel
         </button>
         {error && (
-          <p id="budget-error" className="w-full text-center text-sm text-red-300">
+          <p id="budget-error" className="w-full text-center text-sm text-danger-soft-fg">
             {error}
           </p>
         )}
@@ -86,16 +89,16 @@ export default function BudgetMeter({ monthlyTotal, budget, onSetBudget }) {
   const used = monthlyTotal / budget;
   const over = monthlyTotal > budget;
   const warn = !over && used >= WARN_AT;
-  const barColour = over ? "bg-red-500" : warn ? "bg-amber-400" : "bg-green-400";
+  const barColour = over ? "bg-danger" : warn ? "bg-warning" : "bg-success";
   const textColour = over
-    ? "font-semibold text-red-300"
+    ? "font-semibold text-danger-soft-fg"
     : warn
-      ? "text-amber-300"
-      : "text-slate-300";
+      ? "text-warning-soft-fg"
+      : "text-fg-muted";
 
   return (
     <div className="mx-auto mt-3 max-w-md">
-      <div aria-hidden="true" className="h-2 overflow-hidden rounded bg-slate-700">
+      <div aria-hidden="true" className="h-2 overflow-hidden rounded bg-subtle">
         <div className={`h-full ${barColour}`} style={{ width: `${Math.min(used, 1) * 100}%` }} />
       </div>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
