@@ -1,9 +1,17 @@
-import { SORT_OPTIONS } from "../utils";
+import { ALL_STATUSES, SORT_OPTIONS, STATUSES } from "../utils";
 import TypeFilter from "./TypeFilter";
 
 const fieldClass = "rounded bg-white px-2 py-1.5 text-slate-900";
 
-export default function ListControls({ search, onSearch, typeFilter, sortBy, onSort }) {
+// `statusFilter` is { value, onChange, counts } with counts per status and `total`.
+export default function ListControls({
+  search,
+  onSearch,
+  typeFilter,
+  statusFilter,
+  sortBy,
+  onSort,
+}) {
   return (
     <div className="mt-8 flex flex-wrap items-end justify-center gap-4">
       <div className="flex w-full flex-col gap-1 sm:w-64">
@@ -22,6 +30,25 @@ export default function ListControls({ search, onSearch, typeFilter, sortBy, onS
       </div>
 
       <TypeFilter {...typeFilter} />
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="sub-status" className="text-sm font-medium">
+          Status
+        </label>
+        <select
+          id="sub-status"
+          value={statusFilter.value}
+          onChange={(e) => statusFilter.onChange(e.target.value)}
+          className={fieldClass}
+        >
+          <option value={ALL_STATUSES}>All ({statusFilter.total})</option>
+          {STATUSES.map((st) => (
+            <option key={st.value} value={st.value}>
+              {st.label} ({statusFilter.counts[st.value]})
+            </option>
+          ))}
+        </select>
+      </div>
 
       <div className="flex flex-col gap-1">
         <label htmlFor="sub-sort" className="text-sm font-medium">

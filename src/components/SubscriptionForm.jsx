@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BILLING_CYCLES, EMPTY_FORM, toPayload, validateSubscription } from "../utils";
+import { BILLING_CYCLES, EMPTY_FORM, STATUSES, toPayload, validateSubscription } from "../utils";
 
 const labelClass = "mt-3 block text-sm font-medium";
 const inputClass =
@@ -17,6 +17,7 @@ export default function SubscriptionForm({
   submittingLabel = "Adding…",
   onCancel,
   autoFocus = false,
+  showStatus = false,
   className = "mx-auto max-w-md",
 }) {
   const [form, setForm] = useState(initialValues);
@@ -125,6 +126,22 @@ export default function SubscriptionForm({
       </label>
       <input {...fieldProps("renewalDate")} type="date" />
       {fieldError("renewalDate")}
+
+      {showStatus && (
+        <>
+          <label htmlFor={id("status")} className={labelClass}>
+            Status
+          </label>
+          <select {...fieldProps("status")}>
+            {STATUSES.map((st) => (
+              <option key={st.value} value={st.value}>
+                {st.label}
+              </option>
+            ))}
+          </select>
+          {fieldError("status")}
+        </>
+      )}
 
       <div className="mt-4 flex gap-2">
         <button

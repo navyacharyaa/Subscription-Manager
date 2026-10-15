@@ -8,6 +8,9 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 - Add subscriptions with a name, type, price (₹), billing cycle (monthly or yearly) and an
   optional renewal date, with validation. Errors the server returns show next to the field.
 - Edit a subscription in place: its card turns into a pre-filled form. Escape cancels.
+- Pause, resume, cancel or reactivate a subscription from its card, or change its status when
+  editing. Paused and cancelled ones aren't counted in spend, the chart, upcoming renewals or
+  reminders. The header shows how much they save per month.
 - Total spend per month and per year, and a pie chart of monthly spend per type. Yearly plans
   count as a twelfth of their price per month, so plans with different cycles add up correctly.
 - An "Upcoming renewals" panel listing everything due in the next 7 days, with the total amount
@@ -17,7 +20,7 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
   31st renews on Feb 28, then Mar 31. The stored date itself is left unchanged.
 - Optional browser reminders, 3 days before each renewal, once per billing period. They only
   fire while the page is open, because there's no push backend.
-- Search by name or type, filter by type, and sort by next renewal, price or name. Filter options
+- Search by name or type, filter by type or status, and sort by next renewal, price or name. Filter options
   come from your data, and types are matched case-insensitively.
 - Renewal countdown on each card ("Renews today", "Renews tomorrow", "Renews in 12 days")
 - Delete with an inline confirmation

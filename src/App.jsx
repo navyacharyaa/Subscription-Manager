@@ -8,11 +8,15 @@ import UpcomingRenewals from "./components/UpcomingRenewals";
 import { useRenewalReminders } from "./hooks/useRenewalReminders";
 import { useSubscriptions } from "./hooks/useSubscriptions";
 import {
+  ALL_STATUSES,
   ALL_TYPES,
+  STATUSES,
   formatPrice,
   groupSpendByType,
+  isActive,
   matchesSearch,
   sortSubscriptions,
+  statusOf,
   sumMonthlyCosts,
   typeKey,
 } from "./utils";
@@ -24,11 +28,23 @@ export default function App() {
   const { subs, loading, error, refresh, add, update, remove } = useSubscriptions();
   const reminders = useRenewalReminders(subs, !loading);
   const [filter, setFilter] = useState(ALL_TYPES);
+  const [statusFilter, setStatusFilter] = useState(ALL_STATUSES);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("renewal");
 
-  // One entry per type; drives the chart, the filter options and the type suggestions.
+  // One entry per type, across all subscriptions: drives the type filter and suggestions.
   const typeGroups = groupSpendByType(subs);
+
+  // Only active subscriptions cost anything, so they alone count towards spend and the chart.
+  const activeSubs = subs.filter(isActive);
+  const inactiveSubs = subs.filter((s) => !isActive(s));
+  const chartData = groupSpendByType(activeSubs);
+  const monthlyTotal = sumMonthlyCosts(activeSubs);
+  const monthlySavings = sumMonthlyCosts(inactiveSubs);
+
+  const statusCounts = Object.fromEntries(
+    STATUSES.map((st) => [st.value, subs.filter((s) => statusOf(s) === st.value).length]),
+  );
 
   // Fall back to "All" if the selected type no longer exists (e.g. its last subscription was deleted).
   const activeFilter = typeGroups.some((t) => t.key === filter) ? filter : ALL_TYPES;
@@ -37,17 +53,19 @@ export default function App() {
     subs.filter(
       (s) =>
         (activeFilter === ALL_TYPES || typeKey(s.type) === activeFilter) &&
+        (statusFilter === ALL_STATUSES || statusOf(s) === statusFilter) &&
         matchesSearch(s, search),
     ),
     sortBy,
   );
   const typeSuggestions = typeGroups.filter((t) => t.key).map((t) => t.name);
-  const monthlyTotal = sumMonthlyCosts(subs);
 
-  const isFiltered = activeFilter !== ALL_TYPES || search.trim() !== "";
+  const isFiltered =
+    activeFilter !== ALL_TYPES || statusFilter !== ALL_STATUSES || search.trim() !== "";
 
   const clearFilters = () => {
     setFilter(ALL_TYPES);
+    setStatusFilter(ALL_STATUSES);
     setSearch("");
   };
 
@@ -67,13 +85,15 @@ export default function App() {
   } else {
     content = (
       <>
-        <div className="mt-8 flex justify-center">
-          <ChartErrorBoundary>
-            <Suspense fallback={<div className="aspect-square w-full max-w-[400px]" />}>
-              <SpendChart data={typeGroups} />
-            </Suspense>
-          </ChartErrorBoundary>
-        </div>
+        {chartData.length > 0 && (
+          <div className="mt-8 flex justify-center">
+            <ChartErrorBoundary>
+              <Suspense fallback={<div className="aspect-square w-full max-w-[400px]" />}>
+                <SpendChart data={chartData} />
+              </Suspense>
+            </ChartErrorBoundary>
+          </div>
+        )}
 
         <ListControls
           search={search}
@@ -83,6 +103,12 @@ export default function App() {
             total: subs.length,
             value: activeFilter,
             onChange: setFilter,
+          }}
+          statusFilter={{
+            value: statusFilter,
+            onChange: setStatusFilter,
+            counts: statusCounts,
+            total: subs.length,
           }}
           sortBy={sortBy}
           onSort={setSortBy}
@@ -130,6 +156,12 @@ export default function App() {
       <p className="text-center text-sm text-slate-300">
         {formatPrice(monthlyTotal * 12)} / year · yearly plans counted as a twelfth per month
       </p>
+      {inactiveSubs.length > 0 && (
+        <p className="mt-1 text-center text-sm text-green-300">
+          Saving {formatPrice(monthlySavings)} / month with {inactiveSubs.length} paused or
+          cancelled
+        </p>
+      )}
 
       <div className="mt-5">
         <ErrorBanner message={error} onRetry={refresh} />

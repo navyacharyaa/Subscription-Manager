@@ -28,7 +28,7 @@ const validationError = (errors) =>
     response: { status: 400, data: { title: "Validation failed", errors } },
   });
 
-const card = (name) => screen.getByRole("heading", { name }).parentElement;
+const card = (name) => screen.getByRole("article", { name });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -80,6 +80,7 @@ describe("billing cycle", () => {
       price: 1200,
       renewalDate: null,
       billingCycle: "YEARLY",
+      status: "ACTIVE",
     });
     expect(screen.getByLabelText("Billed")).toHaveValue("MONTHLY"); // form reset
   });
@@ -144,6 +145,7 @@ describe("editing", () => {
       price: 7788,
       renewalDate: "2099-01-01",
       billingCycle: "YEARLY",
+      status: "ACTIVE",
     });
     expect(screen.getByRole("button", { name: "Edit Netflix Premium" })).toHaveFocus();
     expect(within(card("Netflix Premium")).getByText(/₹7,788.00 \/ year/)).toBeInTheDocument();

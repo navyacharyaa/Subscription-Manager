@@ -80,6 +80,7 @@ test("adds a subscription with a numeric price, clears the form and refetches", 
     price: 199,
     renewalDate: null,
     billingCycle: "MONTHLY",
+    status: "ACTIVE",
   });
   expect(screen.getByLabelText("Name")).toHaveValue("");
   expect(getSubscriptions).toHaveBeenCalledTimes(2);

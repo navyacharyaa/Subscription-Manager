@@ -6,12 +6,14 @@ import {
   describeRenewal,
   formatPrice,
   groupSpendByType,
+  isActive,
   isUrgent,
   matchesSearch,
   monthlyCost,
   nextRenewalDate,
   parseLocalDate,
   sortSubscriptions,
+  statusOf,
   sumMonthlyCosts,
   sumPrices,
   toFormValues,
@@ -263,8 +265,10 @@ describe("toFormValues / toPayload", () => {
       price: "649",
       renewalDate: "",
       billingCycle: "YEARLY",
+      status: "ACTIVE",
     });
     expect(toFormValues({ name: "Old", price: 10 }).billingCycle).toBe("MONTHLY");
+    expect(toFormValues({ name: "Old", price: 10, status: "PAUSED" }).status).toBe("PAUSED");
   });
 
   test("turn form values into the request body", () => {
@@ -275,6 +279,7 @@ describe("toFormValues / toPayload", () => {
         price: "649.50",
         renewalDate: "",
         billingCycle: "MONTHLY",
+        status: "CANCELLED",
       }),
     ).toEqual({
       name: "Netflix",
@@ -282,6 +287,7 @@ describe("toFormValues / toPayload", () => {
       price: 649.5,
       renewalDate: null,
       billingCycle: "MONTHLY",
+      status: "CANCELLED",
     });
   });
 });
@@ -337,5 +343,37 @@ describe("nextRenewalDate", () => {
     expect(daysUntilRenewal({ renewalDate: "2026-10-12" }, today)).toBe(28); // → Nov 12
     expect(daysUntilRenewal({ renewalDate: "2026-10-15" }, today)).toBe(0);
     expect(daysUntilRenewal({ renewalDate: null }, today)).toBeNull();
+  });
+});
+
+describe("status", () => {
+  const today = new Date(2026, 9, 15);
+  const soon = { id: 1, name: "Soon", renewalDate: "2026-10-17" };
+
+  test("defaults to active for missing or unknown values", () => {
+    expect(statusOf({})).toBe("ACTIVE");
+    expect(statusOf({ status: "DELETED" })).toBe("ACTIVE");
+    expect(statusOf({ status: "PAUSED" })).toBe("PAUSED");
+    expect(isActive({ status: "CANCELLED" })).toBe(false);
+  });
+
+  test("paused and cancelled subscriptions have no upcoming renewal", () => {
+    expect(daysUntilRenewal(soon, today)).toBe(2);
+    expect(daysUntilRenewal({ ...soon, status: "PAUSED" }, today)).toBeNull();
+    expect(daysUntilRenewal({ ...soon, status: "CANCELLED" }, today)).toBeNull();
+  });
+
+  test("are left out of upcoming renewals and sort last by renewal", () => {
+    const subs = [
+      { ...soon, id: 1, name: "Paused soon", status: "PAUSED" },
+      { ...soon, id: 2, name: "Active later", renewalDate: "2026-11-30" },
+      { ...soon, id: 3, name: "Active soon" },
+    ];
+    expect(upcomingRenewals(subs, 7, today).map(({ sub }) => sub.name)).toEqual(["Active soon"]);
+    expect(sortSubscriptions(subs, "renewal", today).map((s) => s.name)).toEqual([
+      "Active soon",
+      "Active later",
+      "Paused soon",
+    ]);
   });
 });

@@ -83,9 +83,11 @@ export const nextRenewalDate = (sub, today = new Date()) => {
   return toIsoDate(addMonths(anchor, periods * step));
 };
 
-// Days until the next renewal (see nextRenewalDate); null when there's no date.
+// Days until the next renewal (see nextRenewalDate). Null when there's no date, or when the
+// subscription is paused or cancelled: those don't renew, so they're left out of the upcoming
+// renewals panel and reminders, and sort last by renewal.
 export const daysUntilRenewal = (sub, today = new Date()) =>
-  daysUntil(nextRenewalDate(sub, today), today);
+  isActive(sub) ? daysUntil(nextRenewalDate(sub, today), today) : null;
 
 export const describeRenewal = (days) => {
   if (days === null) return "No renewal date";
@@ -174,12 +176,28 @@ export const monthlyCost = (sub) =>
 
 export const sumMonthlyCosts = (subs) => subs.reduce((sum, s) => sum + monthlyCost(s), 0);
 
+export const STATUSES = [
+  { value: "ACTIVE", label: "Active" },
+  { value: "PAUSED", label: "Paused" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
+
+// Filter value meaning "any status". Not a status the API uses.
+export const ALL_STATUSES = "ALL";
+
+// Subscriptions saved before statuses existed have none; they're active.
+export const statusOf = (sub) =>
+  sub.status === "PAUSED" || sub.status === "CANCELLED" ? sub.status : "ACTIVE";
+
+export const isActive = (sub) => statusOf(sub) === "ACTIVE";
+
 export const EMPTY_FORM = {
   name: "",
   type: "",
   price: "",
   renewalDate: "",
   billingCycle: "MONTHLY",
+  status: "ACTIVE",
 };
 
 // Form fields are strings; turns a subscription from the API into form values for editing.
@@ -189,6 +207,7 @@ export const toFormValues = (sub) => ({
   price: sub.price == null ? "" : String(Number(sub.price)),
   renewalDate: nextRenewalDate(sub) ?? "", // the upcoming date, not a passed one
   billingCycle: billingCycleOf(sub),
+  status: statusOf(sub),
 });
 
 // Turns validated form values into the request body the API expects.
@@ -198,4 +217,5 @@ export const toPayload = (form) => ({
   price: Number(form.price),
   renewalDate: form.renewalDate || null,
   billingCycle: form.billingCycle,
+  status: form.status,
 });

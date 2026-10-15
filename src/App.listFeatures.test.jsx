@@ -61,7 +61,7 @@ describe("upcoming renewals panel", () => {
   test("moves passed renewal dates forward instead of showing them as overdue", async () => {
     await renderApp();
     // Hotstar's stored date was 3 days ago; as a monthly plan it next renews about a month later.
-    const hotstar = screen.getByRole("heading", { name: "Hotstar" }).parentElement;
+    const hotstar = screen.getByRole("article", { name: "Hotstar" });
     expect(within(hotstar).getByText(/^Renews in \d+ days$/)).toBeInTheDocument();
     expect(screen.queryByText(/overdue/i)).not.toBeInTheDocument();
   });
