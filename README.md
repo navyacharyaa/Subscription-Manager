@@ -92,3 +92,8 @@ All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-edito
 
 The tests start the whole app against an in-memory database and exercise every endpoint, the
 validation rules, the error format and CORS.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs `./mvnw verify` on Java 21 for every push to `main` and every pull
+request.
