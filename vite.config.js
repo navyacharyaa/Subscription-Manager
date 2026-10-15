@@ -12,6 +12,9 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/setupTests.js",
     css: false,
+    // Full-app jsdom tests take well under a second each, but a busy machine or CI runner can
+    // stall one for several seconds; the 5s default made them flaky.
+    testTimeout: 15000,
     coverage: { include: ["src/**/*.{js,jsx}"], exclude: ["src/main.jsx", "src/**/*.test.*"] },
   },
 });

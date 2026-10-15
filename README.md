@@ -20,8 +20,10 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 ## Requirements
 
 - Node.js 24 (see `.nvmrc`)
-- The subscription backend API running and reachable. By default the app expects it at
-  `http://localhost:8080`.
+- The subscription backend running and reachable. It lives in the sibling repo
+  [`subscription-backend`](../subscription-backend) (Spring Boot, Java 21; start it with
+  `./mvnw spring-boot:run`). By default the app expects it at `http://localhost:8081`.
+  8080 is avoided because XAMPP's Apache often uses it.
 
 ### Backend API contract
 
@@ -37,7 +39,7 @@ The backend must allow CORS from the frontend origin (`http://localhost:3000` in
 
 ```bash
 npm install
-cp .env.example .env.local   # then edit VITE_API_URL if your backend isn't on :8080
+cp .env.example .env.local   # then edit VITE_API_URL if your backend isn't on :8081
 npm run dev                  # http://localhost:3000
 ```
 
@@ -45,7 +47,7 @@ npm run dev                  # http://localhost:3000
 
 | Variable       | Default                 | Description                                  |
 | -------------- | ----------------------- | -------------------------------------------- |
-| `VITE_API_URL` | `http://localhost:8080` | Base URL of the backend (no trailing slash). |
+| `VITE_API_URL` | `http://localhost:8081` | Base URL of the backend (no trailing slash). |
 
 Vite reads these values when the dev server starts and when you build, so restart `npm run dev`
 or rebuild after changing them. The dev server uses port 3000 so that backend CORS settings for
