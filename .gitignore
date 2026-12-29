@@ -1,5 +1,8 @@
 target/
-# Local H2 database files
+# Passwords and secrets for Docker Compose
+.env
+
+# Local signing key and old H2 database files
 data/
 *.mv.db
 *.trace.db

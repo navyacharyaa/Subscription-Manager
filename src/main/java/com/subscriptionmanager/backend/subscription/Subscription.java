@@ -1,16 +1,19 @@
 package com.subscriptionmanager.backend.subscription;
 
+import com.subscriptionmanager.backend.auth.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 public class Subscription {
@@ -18,6 +21,14 @@ public class Subscription {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Whose subscription this is. Null only for rows saved before accounts existed; the first
+     * account created takes those over.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private User owner;
 
     @Column(nullable = false, length = 100)
     private String name;
@@ -39,17 +50,16 @@ public class Subscription {
     @Column(nullable = false, length = 10)
     private BillingCycle billingCycle = BillingCycle.MONTHLY;
 
-    // The database default lets ddl-auto add this column to a table that already has rows.
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
-    @ColumnDefault("'ACTIVE'")
     private SubscriptionStatus status = SubscriptionStatus.ACTIVE;
 
     protected Subscription() {
         // for JPA
     }
 
-    public Subscription(SubscriptionRequest request) {
+    public Subscription(User owner, SubscriptionRequest request) {
+        this.owner = owner;
         apply(request);
     }
 

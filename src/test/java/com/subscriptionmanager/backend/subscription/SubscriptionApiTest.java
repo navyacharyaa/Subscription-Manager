@@ -12,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.subscriptionmanager.backend.auth.TokenService;
+import com.subscriptionmanager.backend.auth.User;
+import com.subscriptionmanager.backend.auth.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,14 +38,24 @@ class SubscriptionApiTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private SubscriptionRepository repository;
+    @Autowired private UserRepository users;
+    @Autowired private TokenService tokens;
+
+    private String token;
 
     @BeforeEach
-    void clearDatabase() {
+    void startWithOneUser() {
         repository.deleteAll();
+        users.deleteAll();
+        token = tokens.issue(users.save(new User("me@example.com", "unused")));
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
     private ResultActions postJson(String json) throws Exception {
-        return mvc.perform(post("/subscriptions").contentType(MediaType.APPLICATION_JSON).content(json));
+        return perform(post("/subscriptions").contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     private long createNetflix() throws Exception {
@@ -151,7 +165,7 @@ class SubscriptionApiTest {
     class Import {
 
         private ResultActions importJson(String json) throws Exception {
-            return mvc.perform(
+            return perform(
                     post("/subscriptions/import").contentType(MediaType.APPLICATION_JSON).content(json));
         }
 
@@ -171,7 +185,7 @@ class SubscriptionApiTest {
                     .andExpect(jsonPath("$[1].billingCycle").value("YEARLY"))
                     .andExpect(jsonPath("$[1].status").value("PAUSED"));
 
-            mvc.perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(2)));
+            perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(2)));
         }
 
         @Test
@@ -189,7 +203,7 @@ class SubscriptionApiTest {
                     .andExpect(jsonPath("$.errors['[1].price']").value("Price can't be negative"))
                     .andExpect(jsonPath("$.errors['[2].name']").value("Name is required"));
 
-            mvc.perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(0)));
+            perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(0)));
         }
 
         @Test
@@ -206,7 +220,7 @@ class SubscriptionApiTest {
             importJson("[" + items + "]")
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.items").value("Import at most 500 subscriptions at a time"));
-            mvc.perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(0)));
+            perform(get("/subscriptions")).andExpect(jsonPath("$", hasSize(0)));
         }
     }
 
@@ -215,7 +229,7 @@ class SubscriptionApiTest {
 
         @Test
         void listIsEmptyAtFirst() throws Exception {
-            mvc.perform(get("/subscriptions"))
+            perform(get("/subscriptions"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(0)));
         }
@@ -227,7 +241,7 @@ class SubscriptionApiTest {
                     {"name": "Spotify", "type": "Music", "price": 119}
                     """);
 
-            mvc.perform(get("/subscriptions"))
+            perform(get("/subscriptions"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(2)))
                     .andExpect(jsonPath("$[0].name").value("Netflix"))
@@ -237,15 +251,15 @@ class SubscriptionApiTest {
         @Test
         void getOneAnd404ForMissingOrInvalidIds() throws Exception {
             long id = createNetflix();
-            mvc.perform(get("/subscriptions/{id}", id))
+            perform(get("/subscriptions/{id}", id))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.name").value("Netflix"));
 
-            mvc.perform(get("/subscriptions/{id}", id + 1000))
+            perform(get("/subscriptions/{id}", id + 1000))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.detail").value("Subscription " + (id + 1000) + " not found"));
 
-            mvc.perform(get("/subscriptions/abc")).andExpect(status().isBadRequest());
+            perform(get("/subscriptions/abc")).andExpect(status().isBadRequest());
         }
     }
 
@@ -256,7 +270,7 @@ class SubscriptionApiTest {
         void replacesAllFields() throws Exception {
             long id = createNetflix();
 
-            mvc.perform(put("/subscriptions/{id}", id)
+            perform(put("/subscriptions/{id}", id)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(
                                     """
@@ -269,7 +283,7 @@ class SubscriptionApiTest {
                     .andExpect(jsonPath("$.price").value(7788.00))
                     .andExpect(jsonPath("$.billingCycle").value("YEARLY"));
 
-            mvc.perform(get("/subscriptions/{id}", id))
+            perform(get("/subscriptions/{id}", id))
                     .andExpect(jsonPath("$.name").value("Netflix Premium"))
                     .andExpect(jsonPath("$.renewalDate").value("2027-01-01"));
         }
@@ -282,16 +296,16 @@ class SubscriptionApiTest {
                     {"name": "Netflix", "type": "OTT", "price": 649, "renewalDate": "2026-11-01",
                      "status": "CANCELLED"}
                     """;
-            mvc.perform(put("/subscriptions/{id}", id)
+            perform(put("/subscriptions/{id}", id)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(cancelled))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("CANCELLED"));
-            mvc.perform(get("/subscriptions/{id}", id))
+            perform(get("/subscriptions/{id}", id))
                     .andExpect(jsonPath("$.status").value("CANCELLED"));
 
             // PUT is a full replace, so leaving status out means the default.
-            mvc.perform(put("/subscriptions/{id}", id)
+            perform(put("/subscriptions/{id}", id)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(NETFLIX))
                     .andExpect(jsonPath("$.status").value("ACTIVE"));
@@ -300,7 +314,7 @@ class SubscriptionApiTest {
         @Test
         void validatesAndReturns404ForMissing() throws Exception {
             long id = createNetflix();
-            mvc.perform(put("/subscriptions/{id}", id)
+            perform(put("/subscriptions/{id}", id)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"name": "", "price": 1}
@@ -308,7 +322,7 @@ class SubscriptionApiTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.name").exists());
 
-            mvc.perform(put("/subscriptions/{id}", id + 1000)
+            perform(put("/subscriptions/{id}", id + 1000)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(NETFLIX))
                     .andExpect(status().isNotFound());
@@ -322,9 +336,9 @@ class SubscriptionApiTest {
         void returns204ThenTheSubscriptionIsGone() throws Exception {
             long id = createNetflix();
 
-            mvc.perform(delete("/subscriptions/{id}", id)).andExpect(status().isNoContent());
-            mvc.perform(get("/subscriptions/{id}", id)).andExpect(status().isNotFound());
-            mvc.perform(delete("/subscriptions/{id}", id)).andExpect(status().isNotFound());
+            perform(delete("/subscriptions/{id}", id)).andExpect(status().isNoContent());
+            perform(get("/subscriptions/{id}", id)).andExpect(status().isNotFound());
+            perform(delete("/subscriptions/{id}", id)).andExpect(status().isNotFound());
         }
     }
 
@@ -333,13 +347,14 @@ class SubscriptionApiTest {
 
         @Test
         void allowsTheFrontendOriginIncludingPreflight() throws Exception {
-            mvc.perform(get("/subscriptions").header(HttpHeaders.ORIGIN, "http://localhost:3000"))
+            perform(get("/subscriptions").header(HttpHeaders.ORIGIN, "http://localhost:3000"))
                     .andExpect(status().isOk())
                     .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
 
             mvc.perform(options("/subscriptions/1")
                             .header(HttpHeaders.ORIGIN, "http://localhost:3000")
-                            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "DELETE"))
+                            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "DELETE")
+                            .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization"))
                     .andExpect(status().isOk())
                     .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
         }
