@@ -1,19 +1,29 @@
 # Subscription Manager (backend)
 
 REST API for the [Subscription Manager frontend](../subscription-frontend). Spring Boot 4,
-Java 21, with an H2 database stored in a file under `./data`.
+Java 21, PostgreSQL with Flyway migrations, and Docker.
 
 ## Running it
 
+You need Docker. To run the whole app (database, API and frontend), with the frontend repo in the
+folder next to this one:
+
 ```bash
+docker compose up -d --build
+```
+
+Then open **http://localhost:3080**. Stop it with `docker compose down`; your data stays in a Docker
+volume.
+
+To work on the backend, run only the database in Docker and the API from source (Java 21 or later):
+
+```bash
+docker compose up -d db
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
 
-The API listens on **http://localhost:8081**. That's not 8080, because 8080 is often taken by
-XAMPP's Apache. To use another port, set `PORT`, for example `PORT=9090 ./mvnw spring-boot:run`.
-
-Point the frontend at it with `VITE_API_URL=http://localhost:8081` in the frontend's
-`.env.local`. That is already the frontend's default.
+The API then listens on **http://localhost:8081**, which is the frontend dev server's default. That's
+not 8080, because 8080 is often taken by XAMPP's Apache.
 
 ### Configuration
 
@@ -21,32 +31,65 @@ Point the frontend at it with `VITE_API_URL=http://localhost:8081` in the fronte
 | -------------------------- | ----------------------- | --------------------------------------------- |
 | `PORT`                     | `8081`                  | HTTP port                                     |
 | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
+| `DB_URL`                   | `jdbc:postgresql://localhost:5433/subscriptions` | Database address     |
+| `DB_USER`, `DB_PASSWORD`   | `subscriptions`         | Database login                                |
+| `JWT_SECRET`               | random, in `./data/jwt.key` | Signs login tokens. At least 32 characters. Set it when deploying. |
+| `JWT_LIFETIME`             | `24h`                   | How long a login lasts                        |
+
+With Docker Compose, set `DB_PASSWORD` and `JWT_SECRET` in a `.env` file here (Git ignores it).
+`WEB_PORT` (3080) and `DB_PORT` (5433) change the ports on your machine, which only accept
+connections from it.
+
+### Accounts
+
+- Passwords are stored as BCrypt hashes. Signing in returns a JWT signed with HS256; its subject
+  is the user's id.
+- Each subscription belongs to one user. Someone else's subscription answers `404`, the same as a
+  missing one.
+- The first account created takes over any subscriptions saved before accounts existed.
+- Before putting this online: use HTTPS, set `JWT_SECRET` and `DB_PASSWORD`, and limit
+  repeated sign-in attempts (there's no rate limiting yet).
 
 ### Data
 
-- Data lives in `./data/subscriptions.mv.db` and survives restarts. Stop the app and delete
-  `data/` to start over.
-- Every commit is written to disk immediately (`WRITE_DELAY=0`), so nothing is lost if the
-  process is killed instead of shut down cleanly.
-- To browse the database, open the H2 console at http://localhost:8081/h2-console. Use the JDBC
-  URL `jdbc:h2:file:./data/subscriptions` and the user `sa` with no password. It only accepts
-  connections from this machine.
-- Tables are created and updated automatically from the entity (`ddl-auto=update`). That's
-  convenient for local use. Add Flyway or Liquibase migrations before deploying anywhere real.
+- PostgreSQL 16 keeps its data in the Docker volume `subscription-manager_db`. To start over, run
+  `docker compose down -v`, which **deletes all data**.
+- [Flyway](https://flywaydb.org) creates and updates the tables when the API starts. To change them,
+  add a new file such as `V2__add_notes.sql` in `src/main/resources/db/migration`. Never edit one
+  that has already run. Hibernate only checks that the tables match the entities.
+- To look around the database: `docker compose exec db psql -U subscriptions`.
+
+### Moving from the old H2 file
+
+Earlier versions kept data in `data/subscriptions.mv.db`. Stop the old backend, then run this once
+on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\move-h2-data.ps1
+```
+
+It starts the app and copies accounts and subscriptions into PostgreSQL, all or nothing. It only
+reads the old file, and stops if PostgreSQL already has data. Everyone has to sign in again.
 
 ## API
 
-All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-editor.org/rfc/rfc9457)
+Everything under `/subscriptions` needs an `Authorization: Bearer <token>` header; without a valid
+token the answer is `401`. All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-editor.org/rfc/rfc9457)
 (`application/problem+json`).
 
 | Method   | Path                  | Success                                | Errors          |
 | -------- | --------------------- | -------------------------------------- | --------------- |
+| `POST`   | `/auth/register`      | `201` `{ token, user: { id, email } }` | `400`, `409` email in use |
+| `POST`   | `/auth/login`         | `200` `{ token, user: { id, email } }` | `400`, `401`    |
 | `GET`    | `/subscriptions`      | `200` list, oldest first               |                 |
 | `GET`    | `/subscriptions/{id}` | `200` one subscription                 | `404`           |
 | `POST`   | `/subscriptions`      | `201` created, with a `Location` header | `400`           |
 | `POST`   | `/subscriptions/import` | `201` all created, as a list. All or nothing, at most 500. | `400` (item errors keyed like `[2].price`) |
 | `PUT`    | `/subscriptions/{id}` | `200` updated (full replace)           | `400`, `404`    |
 | `DELETE` | `/subscriptions/{id}` | `204`                                  | `404`           |
+
+Both `/auth` endpoints take `{ "email": "...", "password": "..." }`. New passwords need at least 8
+characters.
 
 ### Subscription
 
@@ -90,8 +133,9 @@ All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-edito
 ./mvnw test
 ```
 
-The tests start the whole app against an in-memory database and exercise every endpoint, the
-validation rules, the error format and CORS.
+The tests need Docker running. They start the whole app against a temporary PostgreSQL
+([Testcontainers](https://testcontainers.com)) and exercise every endpoint, the
+validation rules, sign-in, that users can't reach each other's data, the error format and CORS.
 
 ## Continuous integration
 
