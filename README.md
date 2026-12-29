@@ -5,6 +5,8 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 
 ## Features
 
+- Accounts: register or sign in with an email and password. Each user sees only their own
+  subscriptions. A login lasts a day; after that you're asked to sign in again.
 - Add subscriptions with a name, type, price (₹), billing cycle (monthly or yearly) and an
   optional renewal date, with validation. Errors the server returns show next to the field.
 - Edit a subscription in place: its card turns into a pre-filled form. Escape cancels.
@@ -14,7 +16,7 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 - Total spend per month and per year, and a pie chart of monthly spend per type. Yearly plans
   count as a twelfth of their price per month, so plans with different cycles add up correctly.
 - An optional monthly budget with a progress bar. It warns from 90% used and when you go over.
-  It's saved in this browser only (local storage), not on the server.
+  It's saved per user in this browser only (local storage), not on the server.
 - CSV export and import. Export downloads every subscription. Import shows a preview first,
   with valid rows, rows with errors and their line numbers, and duplicates of existing
   subscriptions, which are skipped. It saves all or nothing. Columns are matched by header name;
@@ -37,21 +39,29 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 
 - Node.js 24 (see `.nvmrc`)
 - The subscription backend running and reachable. It lives in the sibling repo
-  [`subscription-backend`](../subscription-backend) (Spring Boot, Java 21; start it with
-  `./mvnw spring-boot:run`). By default the app expects it at `http://localhost:8081`.
+  [`subscription-backend`](../subscription-backend) (Spring Boot, PostgreSQL; its README
+  explains how to start it). By default the app expects it at `http://localhost:8081`.
   8080 is avoided because XAMPP's Apache often uses it.
 
 ### Backend API contract
 
 | Method   | Path                  | Body / response                                                                    |
 | -------- | --------------------- | ---------------------------------------------------------------------------------- |
+| `POST`   | `/auth/register`      | Body: `{ email, password }`. Responds with `{ token, user: { id, email } }`        |
+| `POST`   | `/auth/login`         | Same as `/auth/register`                                                           |
 | `GET`    | `/subscriptions`      | Responds with `[{ id, name, type, price, renewalDate }]`                           |
 | `POST`   | `/subscriptions`      | Body: `{ name, type, price, renewalDate }` (`renewalDate`: `YYYY-MM-DD` or `null`) |
 | `DELETE` | `/subscriptions/{id}` | —                                                                                  |
 
+The `/subscriptions` endpoints need the token in an `Authorization: Bearer` header. It's kept in local
+storage, so a script injected into the page could read it.
+
 The backend must allow CORS from the frontend origin (`http://localhost:3000` in development).
 
 ## Getting started
+
+To just run the whole app, use Docker from the backend repo: `docker compose up -d --build`. To work on
+the frontend:
 
 ```bash
 npm install
@@ -83,6 +93,11 @@ or rebuild after changing them. The dev server uses port 3000 so that backend CO
 | `npm run build`         | Production build in `dist/`                       |
 | `npm run preview`       | Serve the production build locally                |
 
+## Docker
+
+The `Dockerfile` builds the app and serves it with nginx, which also passes `/api` on to the backend, so
+the browser only talks to one address. The backend repo's `compose.yaml` starts it.
+
 ## Tech stack
 
 React 19, Vite, Tailwind CSS v4 (through `@tailwindcss/vite`, with no config file), recharts,
@@ -96,6 +111,7 @@ src/
   main.jsx                 Mounts <App /> and imports Tailwind (index.css)
   App.jsx                  Page layout: totals, budget, form, chart, controls, cards
   api.js                   Backend calls (axios client configured from VITE_API_URL)
+  session.js               Who is signed in: the token and user, kept in local storage
   utils.js                 Pure helpers: dates, currency, validation, grouping by type
   csv.js                   CSV writing, parsing and import checks
   hooks/
@@ -103,6 +119,7 @@ src/
     useRenewalReminders.js Opt-in browser notifications for upcoming renewals
     useBudget.js           Monthly budget, kept in local storage
   components/
+    auth/AuthPage.jsx      Sign in and create account
     SubscriptionForm.jsx   Add and edit form with validation and server field errors
     SubscriptionCard.jsx   One subscription: renewal status, edit, pause/cancel, delete
     UpcomingRenewals.jsx   Next-7-days panel with the reminder control
