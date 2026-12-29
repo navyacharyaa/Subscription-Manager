@@ -49,10 +49,13 @@ function EmptyOverview({ onAdd }) {
   );
 }
 
+const monthYear = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric" });
+
 const chartFallback = <Skeleton className="h-56 w-full" />;
 
 export default function Overview({
   loading,
+  loadFailed,
   subs,
   monthlyTotal,
   monthlySavings,
@@ -66,6 +69,9 @@ export default function Overview({
   let body;
   if (loading) {
     body = <OverviewSkeleton />;
+  } else if (subs.length === 0 && loadFailed) {
+    // The error banner explains why; inviting a first subscription would look like lost data.
+    body = <p className="text-sm text-fg-muted">Not available right now.</p>;
   } else if (subs.length === 0) {
     body = <EmptyOverview onAdd={onAdd} />;
   } else {
@@ -74,6 +80,8 @@ export default function Overview({
     const dueThisWeek = sumPrices(upcoming.map(({ sub }) => sub));
     const projection = projectMonthlyCharges(subs);
     const projectionTotal = projection.reduce((sum, b) => sum + b.total, 0);
+    // Calendar months, so charges already made this month aren't in the total.
+    const projectionRange = `${monthYear.format(projection[0].date)} – ${monthYear.format(projection.at(-1).date)}`;
     const hasEstimates = projection.some((b) => b.estimated);
 
     body = (
@@ -152,7 +160,7 @@ export default function Overview({
           <Card
             id="projected-charges"
             title="Projected charges"
-            description={`Next 12 months: ${formatPrice(projectionTotal)}`}
+            description={`Still to come, ${projectionRange}: ${formatPrice(projectionTotal)}`}
             className="lg:col-span-3"
           >
             <div className="p-5">

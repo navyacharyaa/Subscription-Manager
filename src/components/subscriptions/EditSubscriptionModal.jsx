@@ -3,10 +3,10 @@ import Modal from "../ui/Modal";
 import SubscriptionForm from "../SubscriptionForm";
 
 // Edit a subscription in a dialog. `subscription` null = closed.
-// `onSave(id, data)` resolves to { ok, fieldErrors }; the dialog closes when it succeeds.
+// `onSave(subscription, data)` resolves to { ok, fieldErrors }; the dialog closes when it succeeds.
 export default function EditSubscriptionModal({ subscription, onSave, onClose, typeSuggestions }) {
   const save = async (data) => {
-    const result = await onSave(subscription.id, data);
+    const result = await onSave(subscription, data);
     if (result.ok) onClose();
     return result;
   };

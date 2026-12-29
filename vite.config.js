@@ -5,8 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Keep CRA's port so existing backend CORS settings for http://localhost:3000 keep working.
-  server: { port: 3000 },
-  preview: { port: 3000 },
+  // Strict: on another port CORS would block every request, so fail with a clear message instead.
+  server: { port: 3000, strictPort: true },
+  preview: { port: 3000, strictPort: true },
   test: {
     environment: "jsdom",
     globals: true,

@@ -18,6 +18,7 @@ import {
   statusOf,
   sumMonthlyCosts,
   sumPrices,
+  keepBillingDay,
   toFormValues,
   toPayload,
   upcomingRenewals,
@@ -377,6 +378,31 @@ describe("status", () => {
       "Active later",
       "Paused soon",
     ]);
+  });
+});
+
+describe("keepBillingDay", () => {
+  const today = new Date(2026, 1, 10); // 10 Feb 2026
+  const sub = { renewalDate: "2026-01-31", billingCycle: "MONTHLY" };
+  const saved = (changes) =>
+    keepBillingDay(sub, { renewalDate: "2026-02-28", billingCycle: "MONTHLY", ...changes }, today)
+      .renewalDate;
+
+  test("keeps the 31st when the upcoming date is saved unchanged in a short month", () => {
+    expect(saved({})).toBe("2026-01-31");
+  });
+
+  test("uses a date that was changed or cleared", () => {
+    expect(saved({ renewalDate: "2026-02-15" })).toBe("2026-02-15");
+    expect(saved({ renewalDate: null })).toBeNull();
+  });
+
+  test("keeps the date shown when a new billing cycle would move it", () => {
+    expect(saved({ billingCycle: "YEARLY" })).toBe("2026-02-28");
+  });
+
+  test("leaves undated subscriptions undated", () => {
+    expect(keepBillingDay({}, { renewalDate: null }, today).renewalDate).toBeNull();
   });
 });
 

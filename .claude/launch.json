@@ -9,8 +9,14 @@
     },
     {
       "name": "backend",
-      "runtimeExecutable": "mvn",
-      "runtimeArgs": ["-f", "../subscription-backend/pom.xml", "spring-boot:run"],
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "..\\subscription-backend\\mvnw.cmd",
+        "-f",
+        "..\\subscription-backend\\pom.xml",
+        "spring-boot:run"
+      ],
       "port": 8081
     }
   ]

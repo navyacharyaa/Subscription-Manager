@@ -50,7 +50,7 @@ describe("budget", () => {
 
     // Only active subscriptions count: Spotify is paused.
     expect(screen.getByText("₹351.00 left of ₹1,000.00 / month")).toBeInTheDocument();
-    expect(localStorage.getItem("monthly-budget")).toBe("1000");
+    expect(localStorage.getItem("monthly-budget:me")).toBe("1000");
 
     unmount();
     await renderApp();
@@ -74,7 +74,7 @@ describe("budget", () => {
 
     expect(screen.getByText("Enter an amount above zero")).toBeInTheDocument();
     expect(screen.getByLabelText("Monthly budget (₹)")).toHaveAttribute("aria-invalid", "true");
-    expect(localStorage.getItem("monthly-budget")).toBeNull();
+    expect(localStorage.getItem("monthly-budget:me")).toBeNull();
   });
 
   test("Escape cancels editing, and the budget can be removed", async () => {
@@ -87,7 +87,7 @@ describe("budget", () => {
 
     userEvent.click(screen.getByRole("button", { name: "Remove budget" }));
     expect(screen.getByRole("button", { name: "Set a monthly budget" })).toBeInTheDocument();
-    expect(localStorage.getItem("monthly-budget")).toBeNull();
+    expect(localStorage.getItem("monthly-budget:me")).toBeNull();
   });
 
   test("still works when browser storage is unavailable", async () => {

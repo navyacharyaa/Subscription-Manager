@@ -132,6 +132,27 @@ describe("status actions in the menu", () => {
     expect(menuItems("Netflix")).toEqual(["Edit", "Resume", "Mark as cancelled", "Delete"]);
   });
 
+  test("pausing or editing in a short month keeps the billing day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 1, 10) });
+    onTestFinished(() => vi.useRealTimers());
+    const sub = { ...NETFLIX, renewalDate: "2026-01-31" };
+    await renderApp([sub]);
+    updateSubscription.mockResolvedValue({});
+    getSubscriptions.mockResolvedValue([{ ...sub, status: "PAUSED" }]);
+
+    chooseAction("Netflix", "Pause");
+    expect(await within(card("Netflix")).findByText("Paused")).toBeInTheDocument();
+    chooseAction("Netflix", "Edit");
+    expect(screen.getByLabelText("Renewal date")).toHaveValue("2026-02-28");
+    userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Netflix saved")).toBeInTheDocument();
+    expect(updateSubscription).toHaveBeenCalledTimes(2);
+    for (const [, body] of updateSubscription.mock.calls) {
+      expect(body.renewalDate).toBe("2026-01-31");
+    }
+  });
+
   test("resume and mark as cancelled", async () => {
     await renderApp([SPOTIFY]);
     updateSubscription.mockResolvedValue({});

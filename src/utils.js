@@ -220,6 +220,16 @@ export const toPayload = (form) => ({
   status: form.status,
 });
 
+// Forms show the upcoming renewal, not the stored date. Saving that as is would lose the billing
+// day: a plan billed on the 31st, saved in February, would renew on the 28th from then on. So when
+// the stored date still leads to the renewal in `payload`, keep the stored date.
+export const keepBillingDay = (sub, payload, today = new Date()) => {
+  const stored = sub.renewalDate ?? null;
+  return nextRenewalDate({ ...payload, renewalDate: stored }, today) === payload.renewalDate
+    ? { ...payload, renewalDate: stored }
+    : payload;
+};
+
 // Whole rupees for compact places such as chart axes: ₹1,499.
 const inrWhole = new Intl.NumberFormat("en-IN", {
   style: "currency",

@@ -82,15 +82,33 @@ test("the empty state invites you to add a subscription", async () => {
   expect(screen.getByLabelText("Name")).toHaveFocus();
 });
 
+test("a failed load doesn't look like an empty list", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => console.error.mockRestore());
+  getSubscriptions.mockRejectedValue(new Error("Network Error"));
+  render(<App />);
+
+  expect(await screen.findByText(/couldn't load subscriptions/i)).toBeInTheDocument();
+  expect(screen.queryByText("Start tracking your subscriptions")).not.toBeInTheDocument();
+  expect(screen.queryByText(/add a subscription to see/i)).not.toBeInTheDocument();
+});
+
 test("projects 12 months of charges in an accessible table", async () => {
-  await renderApp();
+  // A fixed day near month end: Spotify has already been charged this month, Netflix hasn't.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 28) });
+  onTestFinished(() => vi.useRealTimers());
+  await renderApp([
+    { ...SUBS[0], renewalDate: "2026-12-29" },
+    { ...SUBS[1], renewalDate: "2027-01-02" },
+    SUBS[2],
+  ]);
   const card = screen.getByRole("region", { name: "Projected charges" });
 
   const table = await within(card).findByRole("table", { name: "Projected charges by month" });
   // A header row plus one row per month.
   expect(within(table).getAllByRole("row")).toHaveLength(13);
-  // Prime is paused, so the 12-month total is the two monthly plans × 12.
-  expect(card).toHaveTextContent("Next 12 months: ₹9,216.00");
+  // Netflix × 12 + Spotify × 11 (December's charge has passed). Prime is paused.
+  expect(card).toHaveTextContent("Still to come, Dec 2026 – Nov 2027: ₹9,097.00");
 });
 
 test("notes when undated yearly plans were spread across months", async () => {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
+import AuthPage from "./components/auth/AuthPage";
 import DataTools from "./components/DataTools";
 import ErrorBanner from "./components/ErrorBanner";
 import AppShell from "./components/layout/AppShell";
@@ -13,6 +14,7 @@ import { ToastProvider } from "./components/ui/Toast";
 import { useToast } from "./components/ui/useToast";
 import { useBudget } from "./hooks/useBudget";
 import { useRenewalReminders } from "./hooks/useRenewalReminders";
+import { useSession } from "./hooks/useSession";
 import { useSubscriptions } from "./hooks/useSubscriptions";
 import {
   ALL_STATUSES,
@@ -21,6 +23,7 @@ import {
   UPCOMING_DAYS,
   groupSpendByType,
   isActive,
+  keepBillingDay,
   matchesSearch,
   sortSubscriptions,
   statusOf,
@@ -37,10 +40,10 @@ const STATUS_CHANGE_WORDS = {
   CANCELLED: "marked as cancelled",
 };
 
-function SubscriptionManager() {
+function SubscriptionManager({ userId }) {
   const { subs, loading, error, refresh, add, update, remove, importMany } = useSubscriptions();
   const toast = useToast();
-  const { budget, setBudget } = useBudget();
+  const { budget, setBudget } = useBudget(userId);
   const reminders = useRenewalReminders(subs, !loading);
   const [filter, setFilter] = useState(ALL_TYPES);
   const [statusFilter, setStatusFilter] = useState(ALL_STATUSES);
@@ -95,15 +98,16 @@ function SubscriptionManager() {
     return result;
   };
 
-  const saveSubscription = async (id, data) => {
-    const result = await update(id, data);
+  const saveSubscription = async (sub, data) => {
+    const result = await update(sub.id, keepBillingDay(sub, data));
     if (result.ok) toast(`${data.name} saved`);
     return result;
   };
 
-  // Same request as before: every current value, with the new status.
+  // Sends every current value, with the new status.
   const changeStatus = async (sub, status) => {
-    const result = await update(sub.id, { ...toPayload(toFormValues(sub)), status });
+    const payload = keepBillingDay(sub, toPayload(toFormValues(sub)));
+    const result = await update(sub.id, { ...payload, status });
     if (result.ok) {
       const words =
         STATUS_CHANGE_WORDS[status] ?? (statusOf(sub) === "CANCELLED" ? "reactivated" : "resumed");
@@ -157,6 +161,7 @@ function SubscriptionManager() {
 
         <Overview
           loading={loading}
+          loadFailed={Boolean(error)}
           subs={subs}
           monthlyTotal={monthlyTotal}
           monthlySavings={monthlySavings}
@@ -176,7 +181,11 @@ function SubscriptionManager() {
             <>
               <h2 className={sectionHeading}>Upcoming renewals</h2>
               <p className="mt-2 text-sm text-fg-muted">
-                {loading ? "Loading…" : "Add a subscription to see when it renews."}
+                {loading
+                  ? "Loading…"
+                  : error
+                    ? "Not available right now."
+                    : "Add a subscription to see when it renews."}
               </p>
             </>
           )}
@@ -250,10 +259,13 @@ function SubscriptionManager() {
 }
 
 // The toast provider lives here (not in main.jsx) so the app, including in tests, always has it.
+// Keyed by user, so switching accounts starts fresh and never shows the previous user's data.
 export default function App() {
+  const session = useSession();
+  if (!session) return <AuthPage />;
   return (
-    <ToastProvider>
-      <SubscriptionManager />
+    <ToastProvider key={session.user.id}>
+      <SubscriptionManager userId={session.user.id} />
     </ToastProvider>
   );
 }
