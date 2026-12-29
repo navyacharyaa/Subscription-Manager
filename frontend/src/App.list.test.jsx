@@ -78,7 +78,7 @@ describe("table layout (wide screens)", () => {
 
   test("column headers sort, and say how", async () => {
     await renderApp([NETFLIX, SPOTIFY, PRIME]);
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("table", { name: "Your subscriptions" });
     const header = (name) => within(table).getByRole("columnheader", { name: new RegExp(name) });
 
     expect(header("Next renewal")).toHaveAttribute("aria-sort", "ascending");
