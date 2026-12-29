@@ -1,6 +1,7 @@
 package com.subscriptionmanager.backend.web;
 
 import com.subscriptionmanager.backend.auth.AuthFieldException;
+import com.subscriptionmanager.backend.auth.TooManyLoginsException;
 import com.subscriptionmanager.backend.subscription.SubscriptionNotFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -120,6 +121,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
         problem.setTitle("Unauthorized");
         return problem;
+    }
+
+    @ExceptionHandler(TooManyLoginsException.class)
+    ResponseEntity<ProblemDetail> handleTooManyLogins(TooManyLoginsException ex) {
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        problem.setTitle("Too many requests");
+        long seconds = Math.max(1, ex.getRetryAfter().toSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
+                .body(problem);
     }
 
     @ExceptionHandler(SubscriptionNotFoundException.class)

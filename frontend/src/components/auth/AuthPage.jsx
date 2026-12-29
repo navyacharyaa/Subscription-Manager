@@ -73,7 +73,9 @@ export default function AuthPage() {
       const data = err?.response?.data;
       if (data?.errors) setErrors(data.errors);
       else if (err?.response?.status === 401) setFailure("Wrong email or password.");
-      else setFailure("Couldn't reach the server. Check that it's running and try again.");
+      else if (err?.response?.status === 429) {
+        setFailure(data?.detail || "Too many sign-in attempts. Try again later.");
+      } else setFailure("Couldn't reach the server. Check that it's running and try again.");
       setSubmitting(false);
     }
   };

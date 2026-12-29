@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -91,6 +92,34 @@ class AuthApiTest {
         send("/auth/login", "nobody@example.com", PASSWORD)
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().string(wrong));
+    }
+
+    @Test
+    void limitsWrongPasswordsPerEmailAndAddress() throws Exception {
+        register("limited@example.com");
+        for (int i = 0; i < 5; i++) {
+            sendFrom("10.0.0.1", "wrong password").andExpect(status().isUnauthorized());
+        }
+        // Even the right password has to wait now.
+        sendFrom("10.0.0.1", PASSWORD)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.detail")
+                        .value("Too many sign-in attempts. Try again in 15 minutes."));
+        // Someone guessing from elsewhere doesn't lock the owner out.
+        sendFrom("10.0.0.2", PASSWORD).andExpect(status().isOk());
+    }
+
+    private ResultActions sendFrom(String address, String password) throws Exception {
+        return mvc.perform(post("/auth/login")
+                .with(request -> {
+                    request.setRemoteAddr(address);
+                    return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"limited@example.com\", \"password\": \"%s\"}"
+                        .formatted(password)));
     }
 
     @Test

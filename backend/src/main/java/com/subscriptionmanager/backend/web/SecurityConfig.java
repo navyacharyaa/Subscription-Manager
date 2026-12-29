@@ -19,7 +19,10 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/** Everything needs a valid token except registering, signing in and the health check. */
+/**
+ * Everything needs a valid token except registering, signing in, the health check and the API
+ * documentation.
+ */
 @Configuration
 public class SecurityConfig {
 
@@ -36,6 +39,12 @@ public class SecurityConfig {
                                                 HttpMethod.POST, "/auth/register", "/auth/login")
                                         .permitAll()
                                         .requestMatchers("/actuator/health", "/error")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/swagger-ui.html",
+                                                "/swagger-ui/**",
+                                                "/v3/api-docs/**")
                                         .permitAll()
                                         .anyRequest()
                                         .authenticated())

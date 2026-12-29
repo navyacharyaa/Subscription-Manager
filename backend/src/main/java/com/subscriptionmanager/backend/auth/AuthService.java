@@ -19,17 +19,20 @@ public class AuthService {
     private final SubscriptionRepository subscriptions;
     private final PasswordEncoder passwords;
     private final TokenService tokens;
+    private final LoginLimiter limiter;
     private final String unknownUserHash;
 
     public AuthService(
             UserRepository users,
             SubscriptionRepository subscriptions,
             PasswordEncoder passwords,
-            TokenService tokens) {
+            TokenService tokens,
+            LoginLimiter limiter) {
         this.users = users;
         this.subscriptions = subscriptions;
         this.passwords = passwords;
         this.tokens = tokens;
+        this.limiter = limiter;
         this.unknownUserHash = passwords.encode("no such user");
     }
 
@@ -56,13 +59,17 @@ public class AuthService {
         return respond(user);
     }
 
-    public AuthResponse login(LoginRequest request) {
-        User user = users.findByEmail(normalize(request.email())).orElse(null);
+    /** {@code address} is the network address the request came from. */
+    public AuthResponse login(LoginRequest request, String address) {
+        String email = normalize(request.email());
+        User user = users.findByEmail(email).orElse(null);
+        limiter.attempt(email, address);
         // Check a password either way, so response times don't reveal which emails have accounts.
         String hash = user == null ? unknownUserHash : user.getPasswordHash();
         if (!passwords.matches(request.password(), hash) || user == null) {
             throw new BadCredentialsException("Wrong email or password.");
         }
+        limiter.succeeded(email, address);
         return respond(user);
     }
 

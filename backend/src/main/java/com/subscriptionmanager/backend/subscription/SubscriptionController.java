@@ -1,5 +1,7 @@
 package com.subscriptionmanager.backend.subscription;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
@@ -17,11 +19,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/subscriptions")
+@Tag(name = "Subscriptions", description = "Only your own; anyone else's answer 404")
 public class SubscriptionController {
 
     private final SubscriptionService service;
@@ -30,16 +34,20 @@ public class SubscriptionController {
         this.service = service;
     }
 
+    @Operation(summary = "List your subscriptions, oldest first")
     @GetMapping
     public List<SubscriptionResponse> list(@AuthenticationPrincipal Jwt token) {
         return service.findAll(userId(token));
     }
 
+    @Operation(summary = "Get one subscription")
     @GetMapping("/{id}")
     public SubscriptionResponse get(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
         return service.findById(userId(token), id);
     }
 
+    @Operation(summary = "Add a subscription")
+    @ResponseStatus(HttpStatus.CREATED)
     @PostMapping
     public ResponseEntity<SubscriptionResponse> create(
             @AuthenticationPrincipal Jwt token, @Valid @RequestBody SubscriptionRequest request) {
@@ -56,6 +64,8 @@ public class SubscriptionController {
      * Creates many subscriptions at once (CSV import). All or nothing: if any item is invalid,
      * none are saved.
      */
+    @Operation(summary = "Add up to 500 subscriptions, all or none")
+    @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/import")
     public ResponseEntity<List<SubscriptionResponse>> importAll(
             @AuthenticationPrincipal Jwt token,
@@ -66,6 +76,7 @@ public class SubscriptionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createAll(userId(token), requests));
     }
 
+    @Operation(summary = "Replace a subscription")
     @PutMapping("/{id}")
     public SubscriptionResponse update(
             @AuthenticationPrincipal Jwt token,
@@ -74,6 +85,8 @@ public class SubscriptionController {
         return service.update(userId(token), id, request);
     }
 
+    @Operation(summary = "Delete a subscription")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal Jwt token, @PathVariable long id) {

@@ -34,6 +34,9 @@ not 8080, because 8080 is often taken by XAMPP's Apache.
 | `DB_USER`, `DB_PASSWORD`   | `subscriptions`         | Database login                                |
 | `JWT_SECRET`               | random, in `./data/jwt.key` | Signs login tokens. At least 32 characters. Set it when deploying. |
 | `JWT_LIFETIME`             | `24h`                   | How long a login lasts                        |
+| `LOGIN_LIMIT_PER_EMAIL`    | `5`                     | Wrong passwords allowed for one email from one network address |
+| `LOGIN_LIMIT_PER_ADDRESS`  | `50`                    | Wrong passwords allowed from one network address in total |
+| `LOGIN_LIMIT_WINDOW`       | `15m`                   | How long those are counted, and the longest wait |
 
 With Docker Compose, set `DB_PASSWORD` and `JWT_SECRET` in a `.env` file in the folder above, next
 to `compose.yaml` (Git ignores it).
@@ -47,8 +50,11 @@ connections from it.
 - Each subscription belongs to one user. Someone else's subscription answers `404`, the same as a
   missing one.
 - The first account created takes over any subscriptions saved before accounts existed.
-- Before putting this online: use HTTPS, set `JWT_SECRET` and `DB_PASSWORD`, and limit
-  repeated sign-in attempts (there's no rate limiting yet).
+- After 5 wrong passwords for an email, signing in from the same network address answers `429` until
+  15 minutes after the first one. Other addresses still work, so nobody can lock someone else out.
+  The counts are in memory: they reset on restart and aren't shared between several instances.
+- Before putting this online: use HTTPS, and set `JWT_SECRET` and `DB_PASSWORD`. Behind another
+  proxy, make sure nginx sees each visitor's own address, or everyone shares one limit.
 
 ### Data
 
@@ -73,6 +79,9 @@ reads the old file, and stops if PostgreSQL already has data. Everyone has to si
 
 ## API
 
+Browse and try every request at **http://localhost:3080/api/swagger-ui.html** (running from source:
+http://localhost:8081/swagger-ui.html).
+
 Everything under `/subscriptions` needs an `Authorization: Bearer <token>` header; without a valid
 token the answer is `401`. All bodies are JSON. Errors use [RFC 9457 problem details](https://www.rfc-editor.org/rfc/rfc9457)
 (`application/problem+json`).
@@ -80,7 +89,7 @@ token the answer is `401`. All bodies are JSON. Errors use [RFC 9457 problem det
 | Method   | Path                  | Success                                | Errors          |
 | -------- | --------------------- | -------------------------------------- | --------------- |
 | `POST`   | `/auth/register`      | `201` `{ token, user: { id, email } }` | `400`, `409` email in use |
-| `POST`   | `/auth/login`         | `200` `{ token, user: { id, email } }` | `400`, `401`    |
+| `POST`   | `/auth/login`         | `200` `{ token, user: { id, email } }` | `400`, `401`, `429` too many attempts |
 | `GET`    | `/subscriptions`      | `200` list, oldest first               |                 |
 | `GET`    | `/subscriptions/{id}` | `200` one subscription                 | `404`           |
 | `POST`   | `/subscriptions`      | `201` created, with a `Location` header | `400`           |
@@ -135,7 +144,7 @@ characters.
 
 The tests need Docker running. They start the whole app against a temporary PostgreSQL
 ([Testcontainers](https://testcontainers.com)) and exercise every endpoint, the
-validation rules, sign-in, that users can't reach each other's data, the error format and CORS.
+validation rules, sign-in and its limit, that users can't reach each other's data, the error format and CORS.
 
 ## Continuous integration
 

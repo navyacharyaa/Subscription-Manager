@@ -55,6 +55,15 @@ test("explains a wrong password and an unreachable server", async () => {
   expect(await screen.findByText(/couldn't reach the server/i)).toBeInTheDocument();
 });
 
+test("says how long to wait after too many attempts", async () => {
+  render(<App />);
+  fillIn("asha@example.com", "wrong password");
+  const detail = "Too many sign-in attempts. Try again in 15 minutes.";
+  login.mockRejectedValueOnce({ response: { status: 429, data: { detail } } });
+  click("Sign in");
+  expect(await screen.findByText(detail)).toBeInTheDocument();
+});
+
 test("creates an account, showing problems next to their fields", async () => {
   render(<App />);
   click("Create an account");
