@@ -1,0 +1,184 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/*
+ * Design tokens. Components use the semantic utilities below (bg-surface, text-fg-muted,
+ * bg-primary, ...) so light and dark mode come from these variables alone.
+ *
+ * The theme is chosen by data-theme="light" | "dark" on <html> (set by useTheme and by the
+ * inline script in index.html before first paint, to avoid a flash of the wrong theme).
+ * Every text/background pair below meets WCAG AA (4.5:1) in its mode.
+ */
+:root {
+  color-scheme: light;
+
+  --canvas: #f8fafc; /* page background */
+  --surface: #ffffff; /* cards, panels, dialogs */
+  --subtle: #f1f5f9; /* hover fills, table headers, skeletons */
+  --line: #e2e8f0; /* borders and dividers */
+  --line-strong: #cbd5e1; /* input borders, hovered borders */
+
+  --fg: #0f172a; /* primary text */
+  --fg-muted: #475569; /* secondary text: AA on surface, canvas and subtle */
+  --fg-subtle: #64748b; /* captions and placeholders on surface only */
+
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --on-primary: #ffffff;
+  --primary-soft: #eef2ff;
+  --primary-soft-fg: #3730a3;
+
+  --secondary: #334155;
+  --accent: #0d9488; /* charts and highlights, never body text */
+
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --success-soft-fg: #065f46;
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --warning-soft-fg: #92400e;
+  --danger: #e11d48;
+  --danger-hover: #be123c;
+  --on-danger: #ffffff;
+  --danger-soft: #fff1f2;
+  --danger-soft-fg: #9f1239;
+
+  /* Categorical chart colours: distinct from each other and ≥3:1 against the surface. */
+  --chart-1: #4f46e5;
+  --chart-2: #0d9488;
+  --chart-3: #d97706;
+  --chart-4: #c026d3;
+  --chart-5: #0284c7;
+  --chart-6: #64748b;
+
+  --shadow-color: 15 23 42;
+  --overlay: rgb(15 23 42 / 0.45);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #0b1120;
+  --surface: #111827;
+  --subtle: #1f2937;
+  --line: #263244;
+  --line-strong: #334155;
+
+  --fg: #f1f5f9;
+  --fg-muted: #94a3b8;
+  --fg-subtle: #8494aa;
+
+  --primary: #818cf8;
+  --primary-hover: #a5b4fc;
+  --on-primary: #0b1120;
+  --primary-soft: #1e1b4b;
+  --primary-soft-fg: #c7d2fe;
+
+  --secondary: #cbd5e1;
+  --accent: #2dd4bf;
+
+  --success: #34d399;
+  --success-soft: #052e25;
+  --success-soft-fg: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-soft: #2d2006;
+  --warning-soft-fg: #fcd34d;
+  --danger: #fb7185;
+  --danger-hover: #fda4af;
+  --on-danger: #0b1120;
+  --danger-soft: #3b0a17;
+  --danger-soft-fg: #fda4af;
+
+  --chart-1: #818cf8;
+  --chart-2: #2dd4bf;
+  --chart-3: #fbbf24;
+  --chart-4: #e879f9;
+  --chart-5: #38bdf8;
+  --chart-6: #94a3b8;
+
+  --shadow-color: 0 0 0;
+  --overlay: rgb(2 6 23 / 0.7);
+}
+
+/* `dark:` utilities follow data-theme rather than the OS setting (the theme hook resolves
+   "system" to light or dark). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-fg: var(--primary-soft-fg);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-fg: var(--success-soft-fg);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-fg: var(--warning-soft-fg);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-on-danger: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-fg: var(--danger-soft-fg);
+
+  --shadow-card:
+    0 1px 2px rgb(var(--shadow-color) / 0.05), 0 1px 3px rgb(var(--shadow-color) / 0.06);
+  --shadow-raised:
+    0 4px 12px -2px rgb(var(--shadow-color) / 0.1), 0 2px 4px -2px rgb(var(--shadow-color) / 0.06);
+  --shadow-overlay:
+    0 20px 40px -12px rgb(var(--shadow-color) / 0.25),
+    0 8px 16px -8px rgb(var(--shadow-color) / 0.1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--canvas);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* One consistent, visible focus ring for keyboard users everywhere. */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--primary-soft-fg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  dialog::backdrop {
+    background: var(--overlay);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
