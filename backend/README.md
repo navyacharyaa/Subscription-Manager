@@ -1,12 +1,11 @@
 # Subscription Manager (backend)
 
-REST API for the [Subscription Manager frontend](../subscription-frontend). Spring Boot 4,
+REST API for the [Subscription Manager frontend](../frontend). Spring Boot 4,
 Java 21, PostgreSQL with Flyway migrations, and Docker.
 
 ## Running it
 
-You need Docker. To run the whole app (database, API and frontend), with the frontend repo in the
-folder next to this one:
+You need Docker. To run the whole app (database, API and frontend):
 
 ```bash
 docker compose up -d --build
@@ -36,7 +35,8 @@ not 8080, because 8080 is often taken by XAMPP's Apache.
 | `JWT_SECRET`               | random, in `./data/jwt.key` | Signs login tokens. At least 32 characters. Set it when deploying. |
 | `JWT_LIFETIME`             | `24h`                   | How long a login lasts                        |
 
-With Docker Compose, set `DB_PASSWORD` and `JWT_SECRET` in a `.env` file here (Git ignores it).
+With Docker Compose, set `DB_PASSWORD` and `JWT_SECRET` in a `.env` file in the folder above, next
+to `compose.yaml` (Git ignores it).
 `WEB_PORT` (3080) and `DB_PORT` (5433) change the ports on your machine, which only accept
 connections from it.
 
@@ -139,5 +139,5 @@ validation rules, sign-in, that users can't reach each other's data, the error f
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs `./mvnw verify` on Java 21 for every push to `main` and every pull
+[`ci.yml`](../.github/workflows/ci.yml) runs `./mvnw verify` on Java 21 for every push to `main` and every pull
 request.

@@ -1,7 +1,5 @@
 # The whole app: docker compose up -d --build, then open http://localhost:3080
 # Only the database, for running the backend from source: docker compose up -d db
-#
-# Builds the frontend from the sibling folder ../subscription-frontend.
 name: subscription-manager
 
 services:
@@ -26,7 +24,7 @@ services:
     restart: unless-stopped
 
   backend:
-    build: .
+    build: ./backend
     environment:
       DB_URL: jdbc:postgresql://db:5432/subscriptions
       DB_PASSWORD: ${DB_PASSWORD:-subscriptions}
@@ -48,7 +46,7 @@ services:
     restart: unless-stopped
 
   web:
-    build: ../subscription-frontend
+    build: ./frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-3080}:8080"
     depends_on:

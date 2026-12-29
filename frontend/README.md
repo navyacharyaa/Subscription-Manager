@@ -38,8 +38,8 @@ total and per type, and spot renewals that are coming up (cards with 3 days or l
 ## Requirements
 
 - Node.js 24 (see `.nvmrc`)
-- The subscription backend running and reachable. It lives in the sibling repo
-  [`subscription-backend`](../subscription-backend) (Spring Boot, PostgreSQL; its README
+- The subscription backend running and reachable. It lives in
+  [`backend`](../backend) (Spring Boot, PostgreSQL; its README
   explains how to start it). By default the app expects it at `http://localhost:8081`.
   8080 is avoided because XAMPP's Apache often uses it.
 
@@ -60,7 +60,7 @@ The backend must allow CORS from the frontend origin (`http://localhost:3000` in
 
 ## Getting started
 
-To just run the whole app, use Docker from the backend repo: `docker compose up -d --build`. To work on
+To just run the whole app, use Docker from the folder above: `docker compose up -d --build`. To work on
 the frontend:
 
 ```bash
@@ -96,7 +96,7 @@ or rebuild after changing them. The dev server uses port 3000 so that backend CO
 ## Docker
 
 The `Dockerfile` builds the app and serves it with nginx, which also passes `/api` on to the backend, so
-the browser only talks to one address. The backend repo's `compose.yaml` starts it.
+the browser only talks to one address. The [`compose.yaml`](../compose.yaml) in the folder above starts it.
 
 ## Tech stack
 
@@ -134,5 +134,5 @@ src/
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main`/`master` and on every pull request. It
+[`ci.yml`](../.github/workflows/ci.yml) runs on every push to `main` and on every pull request. It
 checks formatting, then runs lint, the tests and a production build.

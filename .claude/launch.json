@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "dev",
+      "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "port": 3000
     },
     {
@@ -12,9 +12,9 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
         "/c",
-        "..\\subscription-backend\\mvnw.cmd",
+        "backend\\mvnw.cmd",
         "-f",
-        "..\\subscription-backend\\pom.xml",
+        "backend\\pom.xml",
         "spring-boot:run"
       ],
       "port": 8081
